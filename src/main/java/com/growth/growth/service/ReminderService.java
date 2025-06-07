@@ -1,0 +1,225 @@
+package com.growth.growth.service;
+
+import com.growth.growth.model.po.ReminderRecord;
+
+import java.util.Date;
+import java.util.List;
+
+/**
+ * 提醒服务接口
+ * @author JavaKing   VX： king_987_122
+ */
+public interface ReminderService {
+
+    /**
+     * 创建任务提醒
+     * @param taskId 任务ID
+     * @param userId 用户ID
+     * @param reminderType 提醒类型
+     * @param scheduledTime 计划发送时间
+     * @return 提醒记录ID
+     */
+    String createTaskReminder(String taskId, String userId, Integer reminderType, Date scheduledTime);
+
+    /**
+     * 批量创建任务提醒（任务创建时一次性创建所有提醒）
+     * @param taskId 任务ID
+     * @param userId 用户ID
+     * @param giftLevel 成长礼等级
+     * @param expireTime 过期时间
+     * @return 创建的提醒记录数量
+     */
+    int createAllRemindersForTask(String taskId, String userId, Integer giftLevel, Date expireTime);
+
+    /**
+     * 发送即时提醒（升级后立即提醒）
+     * @param taskId 任务ID
+     * @param userId 用户ID
+     * @return 是否发送成功
+     */
+    boolean sendImmediateReminder(String taskId, String userId);
+
+    /**
+     * 处理待发送的提醒
+     * @param limit 处理数量限制
+     * @return 处理的提醒数量
+     */
+    int processPendingReminders(int limit);
+
+    /**
+     * 根据时间范围获取需要发送的提醒
+     * @param startTime 开始时间
+     * @param endTime 结束时间
+     * @return 提醒记录列表
+     */
+    List<ReminderRecord> getRemindersByTimeRange(Date startTime, Date endTime);
+
+    /**
+     * 发送单个提醒
+     * @param reminderId 提醒记录ID
+     * @return 是否发送成功
+     */
+    boolean sendReminder(String reminderId);
+
+    /**
+     * 批量发送提醒
+     * @param reminderIds 提醒记录ID列表
+     * @return 成功发送的数量
+     */
+    int batchSendReminders(List<String> reminderIds);
+
+    /**
+     * 更新提醒状态为已发送
+     * @param reminderId 提醒记录ID
+     * @param sentTime 发送时间
+     * @return 是否更新成功
+     */
+    boolean markReminderAsSent(String reminderId, Date sentTime);
+
+    /**
+     * 更新提醒状态为发送失败
+     * @param reminderId 提醒记录ID
+     * @return 是否更新成功
+     */
+    boolean markReminderAsFailed(String reminderId);
+
+    /**
+     * 获取用户的提醒记录
+     * @param userId 用户ID
+     * @param status 状态过滤（可选）
+     * @return 提醒记录列表
+     */
+    List<ReminderRecord> getUserReminders(String userId, Integer status);
+
+    /**
+     * 获取任务的提醒记录
+     * @param taskId 任务ID
+     * @return 提醒记录列表
+     */
+    List<ReminderRecord> getTaskReminders(String taskId);
+
+    /**
+     * 检查任务是否已创建指定类型的提醒
+     * @param taskId 任务ID
+     * @param reminderType 提醒类型
+     * @return 是否已存在
+     */
+    boolean isReminderExists(String taskId, Integer reminderType);
+
+    /**
+     * 取消任务的所有提醒（任务被领取时调用）
+     * @param taskId 任务ID
+     * @return 是否取消成功
+     */
+    boolean cancelTaskReminders(String taskId);
+
+    /**
+     * 根据渠道发送提醒
+     * @param reminderRecord 提醒记录
+     * @param channel 提醒渠道
+     * @return 是否发送成功
+     */
+    boolean sendReminderByChannel(ReminderRecord reminderRecord, Integer channel);
+
+    /**
+     * 生成提醒内容
+     * @param taskId 任务ID
+     * @param userId 用户ID
+     * @param reminderType 提醒类型
+     * @return 提醒内容
+     */
+    String generateReminderContent(String taskId, String userId, Integer reminderType);
+
+    /**
+     * 统计用户提醒数量
+     * @param userId 用户ID
+     * @param status 状态（可选）
+     * @return 提醒数量
+     */
+    int countUserReminders(String userId, Integer status);
+
+    /**
+     * 清理过期的提醒记录
+     * @param expiredBefore 过期时间之前
+     * @return 清理的记录数量
+     */
+    int cleanExpiredReminders(Date expiredBefore);
+
+    /**
+     * 重新发送失败的提醒
+     * @param limit 处理数量限制
+     * @return 重新发送的数量
+     */
+    int retryFailedReminders(int limit);
+
+    /**
+     * 获取待发送的提醒记录
+     * @return 待发送记录列表
+     */
+    List<ReminderRecord> getPendingReminders();
+
+    /**
+     * 处理待发送的提醒（无参数版本）
+     * @return 处理的提醒数量
+     */
+    int processPendingReminders();
+
+    /**
+     * 根据任务ID获取提醒记录
+     * @param taskId 任务ID
+     * @return 提醒记录列表
+     */
+    List<ReminderRecord> getRemindersByTaskId(String taskId);
+
+    /**
+     * 根据用户ID获取提醒记录
+     * @param userId 用户ID
+     * @return 提醒记录列表
+     */
+    List<ReminderRecord> getRemindersByUserId(String userId);
+
+    /**
+     * 根据状态获取提醒记录
+     * @param status 状态
+     * @return 提醒记录列表
+     */
+    List<ReminderRecord> getRemindersByStatus(Integer status);
+
+    /**
+     * 更新提醒状态
+     * @param reminderId 提醒ID
+     * @param status 新状态
+     * @param statusTime 状态时间
+     * @return 是否更新成功
+     */
+    boolean updateReminderStatus(String reminderId, Integer status, Date statusTime);
+
+    /**
+     * 批量更新提醒状态
+     * @param reminderIds 提醒ID列表
+     * @param status 新状态
+     * @return 更新的数量
+     */
+    int batchUpdateReminderStatus(List<String> reminderIds, Integer status);
+
+    /**
+     * 清理过期提醒记录
+     * @param beforeTime 过期时间之前
+     * @return 清理的数量
+     */
+    int cleanupExpiredReminders(Date beforeTime);
+
+    /**
+     * 根据状态统计提醒记录数量
+     * @param status 状态
+     * @return 记录数量
+     */
+    long countRemindersByStatus(Integer status);
+
+    /**
+     * 根据用户ID统计提醒记录数量
+     * @param userId 用户ID
+     * @return 记录数量
+     */
+    long countRemindersByUserId(String userId);
+} 

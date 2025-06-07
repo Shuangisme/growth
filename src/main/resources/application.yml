@@ -1,0 +1,113 @@
+# 成长礼智能使用引导系统配置文件
+# 基于JDK 17 + Spring Boot 3.1.5
+
+server:
+  port: 8090
+
+spring:
+  application:
+    name: growth-system
+    
+  # 数据源配置 - 连接到points-summary的同一数据库
+  datasource:
+    url: jdbc:mysql://localhost:3306/meituan_points?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: 12345678
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+      max-lifetime: 1200000
+
+  # 事务配置
+  transaction:
+    default-timeout: 30
+    rollback-on: java.lang.Exception
+
+  # Redis配置
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 3000
+      jedis:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 5
+
+# RocketMQ配置
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: growth-producer-group
+    send-message-timeout: 3000
+    max-message-size: 4194304
+    retry-times-when-send-failed: 2
+  consumer:
+    group: growth-consumer-group
+    consume-thread-min: 8
+    consume-thread-max: 16
+    consume-message-batch-max-size: 10
+    consume-timeout: 30000
+
+# MyBatis Plus配置
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.growth.growth.model.po
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    map-underscore-to-camel-case: true
+
+# Canal配置
+canal:
+  server: 127.0.0.1:11111
+  destination: example
+  username: 
+  password: 
+  batch-size: 1000
+  timeout: 1000
+
+# 成长礼业务配置
+growth:
+  # 成长礼过期天数
+  gift-expire-days: 30
+  # 提醒时间点配置（过期前多少天）
+  reminder:
+    three-days: 3
+    seven-days: 7
+    last-day: 1
+  # 任务过期检查间隔（分钟）
+  task-expire-check-interval: 60
+  # 提醒处理间隔（分钟）  
+  reminder-process-interval: 10
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.growth.growth: DEBUG
+    com.growth.growth.service: DEBUG
+    com.growth.growth.mapper: DEBUG
+    org.springframework.transaction: INFO
+    com.zaxxer.hikari: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{userId}] %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{userId}] %logger{36} - %msg%n"
+  file:
+    name: logs/growth-system.log
+    max-size: 100MB
+    max-history: 30
+
+# 监控配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  metrics:
+    export:
+      prometheus:
+        enabled: true 

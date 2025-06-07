@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.growth.growth.mapper.GrowthGiftTaskMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.growth.growth.model.po.GrowthGiftTask">
+        <id column="id" property="id" jdbcType="VARCHAR"/>
+        <result column="user_id" property="userId" jdbcType="VARCHAR"/>
+        <result column="level_from" property="levelFrom" jdbcType="TINYINT"/>
+        <result column="level_to" property="levelTo" jdbcType="TINYINT"/>
+        <result column="task_status" property="taskStatus" jdbcType="TINYINT"/>
+        <result column="gift_content" property="giftContent" jdbcType="LONGVARCHAR"/>
+        <result column="expire_time" property="expireTime" jdbcType="TIMESTAMP"/>
+        <result column="claim_time" property="claimTime" jdbcType="TIMESTAMP"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, user_id, level_from, level_to, task_status, gift_content, expire_time, claim_time, create_time, update_time
+    </sql>
+
+    <!-- 插入任务 -->
+    <insert id="insert" parameterType="com.growth.growth.model.po.GrowthGiftTask">
+        INSERT INTO growth_gift_task (
+            id, user_id, level_from, level_to, task_status, 
+            gift_content, expire_time, claim_time, create_time, update_time
+        ) VALUES (
+            #{id,jdbcType=VARCHAR}, #{userId,jdbcType=VARCHAR}, #{levelFrom,jdbcType=TINYINT}, 
+            #{levelTo,jdbcType=TINYINT}, #{taskStatus,jdbcType=TINYINT}, #{giftContent,jdbcType=LONGVARCHAR}, 
+            #{expireTime,jdbcType=TIMESTAMP}, #{claimTime,jdbcType=TIMESTAMP}, 
+            #{createTime,jdbcType=TIMESTAMP}, #{updateTime,jdbcType=TIMESTAMP}
+        )
+    </insert>
+
+    <!-- 根据ID查询任务 -->
+    <select id="selectById" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM growth_gift_task
+        WHERE id = #{id,jdbcType=VARCHAR}
+    </select>
+
+    <!-- 根据用户ID查询所有任务 -->
+    <select id="selectByUserId" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM growth_gift_task
+        WHERE user_id = #{userId,jdbcType=VARCHAR}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据用户ID和状态查询任务 -->
+    <select id="selectByUserIdAndStatus" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM growth_gift_task
+        WHERE user_id = #{userId,jdbcType=VARCHAR}
+        AND task_status = #{status,jdbcType=TINYINT}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 更新任务状态 -->
+    <update id="updateStatus">
+        UPDATE growth_gift_task
+        SET task_status = #{status,jdbcType=TINYINT},
+            update_time = #{updateTime,jdbcType=TIMESTAMP}
+        WHERE id = #{id,jdbcType=VARCHAR}
+    </update>
+
+    <!-- 更新任务为已领取 -->
+    <update id="updateToClaimed">
+        UPDATE growth_gift_task
+        SET task_status = 1,
+            claim_time = #{claimTime,jdbcType=TIMESTAMP},
+            update_time = #{updateTime,jdbcType=TIMESTAMP}
+        WHERE id = #{id,jdbcType=VARCHAR}
+    </update>
+
+    <!-- 批量更新过期任务 -->
+    <update id="batchUpdateExpiredTasks">
+        UPDATE growth_gift_task
+        SET task_status = 2,
+            update_time = #{currentTime,jdbcType=TIMESTAMP}
+        WHERE task_status = 0
+        AND expire_time <![CDATA[ <= ]]> #{currentTime,jdbcType=TIMESTAMP}
+    </update>
+
+    <!-- 查询即将过期的任务（用于提醒） -->
+    <select id="selectTasksForReminder" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM growth_gift_task
+        WHERE task_status = #{status,jdbcType=TINYINT}
+        AND expire_time BETWEEN #{startTime,jdbcType=TIMESTAMP} AND #{endTime,jdbcType=TIMESTAMP}
+        ORDER BY expire_time ASC
+    </select>
+
+    <!-- 统计用户各状态任务数量 -->
+    <select id="countTasksByUserIdAndStatus" resultMap="BaseResultMap">
+        SELECT task_status, COUNT(*) as count
+        FROM growth_gift_task
+        WHERE user_id = #{userId,jdbcType=VARCHAR}
+        GROUP BY task_status
+    </select>
+
+    <!-- 分页查询任务 -->
+    <select id="selectTasksPaginated" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM growth_gift_task
+        <where>
+            <if test="status != null">
+                AND task_status = #{status,jdbcType=TINYINT}
+            </if>
+        </where>
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 删除过期任务（物理删除，慎用） -->
+    <delete id="deleteExpiredTasks">
+        DELETE FROM growth_gift_task
+        WHERE task_status = 2
+        AND expire_time <![CDATA[ <= ]]> #{expiredBefore,jdbcType=TIMESTAMP}
+    </delete>
+
+    <!-- 查询用户在指定等级区间的任务 -->
+    <select id="selectByUserIdAndLevelRange" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM growth_gift_task
+        WHERE user_id = #{userId,jdbcType=VARCHAR}
+        AND level_from = #{levelFrom,jdbcType=TINYINT}
+        AND level_to = #{levelTo,jdbcType=TINYINT}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据用户ID和目标等级查询任务 -->
+    <select id="selectByUserIdAndToLevel" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM growth_gift_task
+        WHERE user_id = #{userId,jdbcType=VARCHAR}
+        AND level_to = #{toLevel,jdbcType=TINYINT}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 查询所有任务 -->
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM growth_gift_task
+        ORDER BY create_time DESC
+    </select>
+
+</mapper> 

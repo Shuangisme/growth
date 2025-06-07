@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.growth.growth.mapper.LevelConfigMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.growth.growth.model.po.LevelConfig">
+        <id column="id" property="id" jdbcType="VARCHAR"/>
+        <result column="level" property="level" jdbcType="TINYINT"/>
+        <result column="level_name" property="levelName" jdbcType="VARCHAR"/>
+        <result column="min_total_points" property="minTotalPoints" jdbcType="INTEGER"/>
+        <result column="max_total_points" property="maxTotalPoints" jdbcType="INTEGER"/>
+        <result column="gift_config" property="giftConfig" jdbcType="LONGVARCHAR"/>
+        <result column="status" property="status" jdbcType="TINYINT"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, level, level_name, min_total_points, max_total_points, gift_config, status, create_time, update_time
+    </sql>
+
+    <!-- 插入等级配置 -->
+    <insert id="insert" parameterType="com.growth.growth.model.po.LevelConfig">
+        INSERT INTO level_config (
+            id, level, level_name, min_total_points, max_total_points, 
+            gift_config, status, create_time, update_time
+        ) VALUES (
+            #{id,jdbcType=VARCHAR}, #{level,jdbcType=TINYINT}, #{levelName,jdbcType=VARCHAR},
+            #{minTotalPoints,jdbcType=INTEGER}, #{maxTotalPoints,jdbcType=INTEGER},
+            #{giftConfig,jdbcType=LONGVARCHAR}, #{status,jdbcType=TINYINT},
+            #{createTime,jdbcType=TIMESTAMP}, #{updateTime,jdbcType=TIMESTAMP}
+        )
+    </insert>
+
+    <!-- 根据ID查询等级配置 -->
+    <select id="selectById" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM level_config
+        WHERE id = #{id,jdbcType=VARCHAR}
+    </select>
+
+    <!-- 根据等级查询配置 -->
+    <select id="selectByLevel" parameterType="java.lang.Integer" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM level_config
+        WHERE level = #{level,jdbcType=TINYINT}
+    </select>
+
+    <!-- 查询所有启用的等级配置（按等级升序） -->
+    <select id="selectAllEnabled" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM level_config
+        WHERE status = 1
+        ORDER BY level ASC
+    </select>
+
+    <!-- 查询所有等级配置（按等级升序） -->
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM level_config
+        ORDER BY level ASC
+    </select>
+
+    <!-- 根据总积分查询对应等级配置 -->
+    <select id="selectByTotalPoints" parameterType="java.lang.Integer" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM level_config
+        WHERE status = 1
+        AND min_total_points <![CDATA[ <= ]]> #{totalPoints,jdbcType=INTEGER}
+        AND (max_total_points IS NULL OR max_total_points <![CDATA[ >= ]]> #{totalPoints,jdbcType=INTEGER})
+        ORDER BY level DESC
+        LIMIT 1
+    </select>
+
+    <!-- 查询下一等级配置 -->
+    <select id="selectNextLevel" parameterType="java.lang.Integer" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM level_config
+        WHERE status = 1
+        AND level > #{currentLevel,jdbcType=TINYINT}
+        ORDER BY level ASC
+        LIMIT 1
+    </select>
+
+    <!-- 更新等级配置 -->
+    <update id="update" parameterType="com.growth.growth.model.po.LevelConfig">
+        UPDATE level_config
+        SET level = #{level,jdbcType=TINYINT},
+            level_name = #{levelName,jdbcType=VARCHAR},
+            min_total_points = #{minTotalPoints,jdbcType=INTEGER},
+            max_total_points = #{maxTotalPoints,jdbcType=INTEGER},
+            gift_config = #{giftConfig,jdbcType=LONGVARCHAR},
+            status = #{status,jdbcType=TINYINT},
+            update_time = #{updateTime,jdbcType=TIMESTAMP}
+        WHERE id = #{id,jdbcType=VARCHAR}
+    </update>
+
+    <!-- 更新等级配置状态 -->
+    <update id="updateStatus">
+        UPDATE level_config
+        SET status = #{status,jdbcType=TINYINT},
+            update_time = #{updateTime,jdbcType=TIMESTAMP}
+        WHERE id = #{id,jdbcType=VARCHAR}
+    </update>
+
+    <!-- 更新等级配置的成长礼配置 -->
+    <update id="updateGiftConfig">
+        UPDATE level_config
+        SET gift_config = #{giftConfig,jdbcType=LONGVARCHAR},
+            update_time = #{updateTime,jdbcType=TIMESTAMP}
+        WHERE id = #{id,jdbcType=VARCHAR}
+    </update>
+
+    <!-- 查询指定等级范围内的配置 -->
+    <select id="selectByLevelRange" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM level_config
+        WHERE level BETWEEN #{minLevel,jdbcType=TINYINT} AND #{maxLevel,jdbcType=TINYINT}
+        ORDER BY level ASC
+    </select>
+
+    <!-- 统计启用的等级数量 -->
+    <select id="countEnabledLevels" resultType="int">
+        SELECT COUNT(*)
+        FROM level_config
+        WHERE status = 1
+    </select>
+
+    <!-- 查询最高等级配置 -->
+    <select id="selectMaxLevel" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM level_config
+        WHERE status = 1
+        ORDER BY level DESC
+        LIMIT 1
+    </select>
+
+    <!-- 查询最低等级配置 -->
+    <select id="selectMinLevel" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM level_config
+        WHERE status = 1
+        ORDER BY level ASC
+        LIMIT 1
+    </select>
+
+    <!-- 根据积分范围查询等级配置列表 -->
+    <select id="selectByPointsRange" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM level_config
+        WHERE status = 1
+        AND (
+            (min_total_points <![CDATA[ <= ]]> #{maxPoints,jdbcType=INTEGER} AND max_total_points <![CDATA[ >= ]]> #{minPoints,jdbcType=INTEGER})
+            OR (min_total_points <![CDATA[ <= ]]> #{maxPoints,jdbcType=INTEGER} AND max_total_points IS NULL)
+        )
+        ORDER BY level ASC
+    </select>
+
+    <!-- 检查等级是否存在 -->
+    <select id="existsByLevel" parameterType="java.lang.Integer" resultType="int">
+        SELECT COUNT(*)
+        FROM level_config
+        WHERE level = #{level,jdbcType=TINYINT}
+    </select>
+
+    <!-- 删除等级配置（物理删除，慎用） -->
+    <delete id="deleteById" parameterType="java.lang.String">
+        DELETE FROM level_config
+        WHERE id = #{id,jdbcType=VARCHAR}
+    </delete>
+
+    <!-- 批量更新等级配置状态 -->
+    <update id="batchUpdateStatus">
+        UPDATE level_config
+        SET status = #{status,jdbcType=TINYINT},
+            update_time = #{updateTime,jdbcType=TIMESTAMP}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+</mapper> 
