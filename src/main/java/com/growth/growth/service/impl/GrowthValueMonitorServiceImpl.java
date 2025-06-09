@@ -214,9 +214,7 @@ public class GrowthValueMonitorServiceImpl implements GrowthValueMonitorService 
                 // 不返回false，因为升级本身是成功的，只是成长礼创建失败
             }
 
-            // 4. 发送升级事件消息（已在createGiftTaskForUpgrade中处理）
-            
-            // 5. 触发其他升级相关的业务逻辑（如发放升级奖励等）
+            // 4. 触发其他升级相关的业务逻辑（如发放升级奖励等）
             triggerUpgradeRewards(userId, fromLevel, toLevel, upgradeTime);
 
             log.info("处理用户等级升级完成: userId={}, {}级->{}级", userId, fromLevel, toLevel);
@@ -416,7 +414,10 @@ public class GrowthValueMonitorServiceImpl implements GrowthValueMonitorService 
             }
 
             // 4. 检查用户状态（可扩展：黑名单、冻结状态等）
-            // TODO: 可在此添加更多资格检查逻辑
+            if (!isUserAccountNormal(userId)) {
+                log.warn("用户账户状态异常，无法获得成长礼: userId={}", userId);
+                return false;
+            }
             
             log.debug("成长礼资格检查通过: userId={}, targetLevel={}", userId, targetLevel);
             return true;
@@ -425,6 +426,20 @@ public class GrowthValueMonitorServiceImpl implements GrowthValueMonitorService 
             log.error("检查成长礼资格失败: userId={}, targetLevel={}", userId, targetLevel, e);
             return false;
         }
+    }
+
+    /**
+     * 检查用户账户状态是否正常
+     * @param userId 用户ID
+     * @return 是否正常
+     */
+    private boolean isUserAccountNormal(String userId) {
+        // 这里可以扩展更多检查逻辑：
+        // 1. 检查用户是否在黑名单
+        // 2. 检查用户账户是否被冻结
+        // 3. 检查用户是否符合地区限制
+        // 4. 检查用户年龄是否符合要求
+        return true; // 目前暂时返回true
     }
 
     @Override

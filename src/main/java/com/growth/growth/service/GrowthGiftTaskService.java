@@ -1,7 +1,8 @@
 package com.growth.growth.service;
 
 import com.growth.growth.model.po.GrowthGiftTask;
-import lombok.Data;
+import com.growth.growth.model.dto.ChainedReminderResult;
+import com.growth.growth.model.dto.TaskStatistics;
 
 import java.util.Date;
 import java.util.List;
@@ -12,9 +13,18 @@ import java.util.Map;
  * @author JavaKing   VX： king_987_122
  */
 public interface GrowthGiftTaskService {
-    boolean createGiftTaskForUpgrade(String userId, Integer fromLevel, Integer toLevel, Date upgradeTime);
     /**
-     * 创建成长礼任务
+     * 为升级创建成长礼任务
+     * @param userId 用户ID
+     * @param fromLevel 原等级
+     * @param toLevel 目标等级
+     * @param upgradeTime 升级时间
+     * @return 是否创建成功
+     */
+    boolean createGiftTaskForUpgrade(String userId, Integer fromLevel, Integer toLevel, Date upgradeTime);
+
+    /**
+     * 创建成长礼任务并发送首次延迟提醒消息
      * @param userId 用户ID
      * @param levelFrom 升级前等级
      * @param levelTo 升级后等级
@@ -22,13 +32,6 @@ public interface GrowthGiftTaskService {
      * @return 任务ID
      */
     String createGiftTask(String userId, Integer levelFrom, Integer levelTo, String giftContent);
-
-    /**
-     * 创建成长礼任务（通过任务对象）
-     * @param task 任务对象
-     * @return 创建的任务对象
-     */
-    GrowthGiftTask createTask(GrowthGiftTask task);
 
     /**
      * 根据ID获取任务
@@ -61,9 +64,9 @@ public interface GrowthGiftTaskService {
     List<GrowthGiftTask> getUserTasksByLevel(String userId, Integer level);
 
     /**
-     * 领取成长礼
+     * 用户领取成长礼
      * @param taskId 任务ID
-     * @param userId 用户ID（验证权限）
+     * @param userId 用户ID
      * @return 是否领取成功
      */
     boolean claimGift(String taskId, String userId);
@@ -134,39 +137,38 @@ public interface GrowthGiftTaskService {
      */
     boolean updateTask(GrowthGiftTask task);
 
+    // ==================== 链式延迟消息处理方法 ====================
+    
     /**
-     * 任务统计信息
+     * 发送下一条链式延迟提醒消息
+     * 根据当前提醒阶段计算下次提醒时间并发送延迟消息
+     * @param taskId 任务ID
+     * @param currentStage 当前提醒阶段（0-立即, 1-T+7, 2-T+23, 3-T+27, 4-T+29）
+     * @return 是否发送成功
      */
-    @Data
-    class TaskStatistics {
-        /**
-         * 未领取任务数量
-         */
-        private long unclaimedCount;
-
-        /**
-         * 已领取任务数量
-         */
-        private long claimedCount;
-
-        /**
-         * 已过期任务数量
-         */
-        private long expiredCount;
-
-        /**
-         * 总任务数量
-         */
-        private long totalCount;
-
-        /**
-         * 最新任务创建时间
-         */
-        private Date latestTaskTime;
-
-        /**
-         * 最近领取时间
-         */
-        private Date latestClaimTime;
-    }
+    boolean sendNextChainedReminderMessage(String taskId, Integer currentStage);
+    
+    /**
+     * 处理链式延迟消息
+     * 消费延迟消息时调用，检查任务状态决定是否继续发送下一条延迟消息
+     * @param taskId 任务ID
+     * @param reminderStage 当前提醒阶段
+     * @return 处理结果
+     */
+    ChainedReminderResult processChainedReminderMessage(String taskId, Integer reminderStage);
+    
+    /**
+     * 立即发送升级通知并启动链式提醒
+     * @param taskId 任务ID
+     * @return 是否发送成功
+     */
+    boolean sendImmediateUpgradeNotification(String taskId);
+    
+    /**
+     * 停止任务的所有后续延迟消息
+     * 当用户领取成长礼后调用，避免继续发送提醒
+     * @param taskId 任务ID
+     * @return 是否停止成功
+     */
+    boolean stopChainedReminders(String taskId);
 } 

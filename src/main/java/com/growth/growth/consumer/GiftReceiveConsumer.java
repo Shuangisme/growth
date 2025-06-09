@@ -226,29 +226,12 @@ public class GiftReceiveConsumer implements RocketMQListener<String> {
             return;
         }
         
-        log.info("开始撤销延迟消息，任务ID: {}, 消息数量: {}", 
+        log.info("收到延迟消息撤销请求，任务ID: {}, 消息数量: {}，注意：RocketMQ不支持取消延迟消息", 
                 receiveMessage.getTaskId(), messageIdsToCancel.size());
         
-        int successCount = 0;
-        int failCount = 0;
-        
-        for (String messageId : messageIdsToCancel) {
-            try {
-                boolean cancelResult = messageSendService.cancelDelayedMessage(messageId);
-                if (cancelResult) {
-                    successCount++;
-                    log.debug("成功撤销延迟消息，消息ID: {}", messageId);
-                } else {
-                    failCount++;
-                    log.warn("撤销延迟消息失败，消息ID: {}", messageId);
-                }
-            } catch (Exception e) {
-                failCount++;
-                log.error("撤销延迟消息异常，消息ID: {}", messageId, e);
-            }
-        }
-        
-        log.info("延迟消息撤销完成，任务ID: {}, 成功: {}, 失败: {}", 
-                receiveMessage.getTaskId(), successCount, failCount);
+        // 注意：RocketMQ本身不支持取消延迟消息
+        // 这里记录日志，实际的延迟消息会在消费时检查任务状态自动停止
+        log.info("RocketMQ不支持取消延迟消息，后续链式消息会在消费时检查任务状态自动停止: taskId={}", 
+                receiveMessage.getTaskId());
     }
 } 

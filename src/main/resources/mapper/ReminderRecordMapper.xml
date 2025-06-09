@@ -1,252 +1,169 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.growth.growth.mapper.ReminderRecordMapper">
 
     <!-- 结果映射 -->
     <resultMap id="BaseResultMap" type="com.growth.growth.model.po.ReminderRecord">
-        <id column="id" property="id" jdbcType="VARCHAR"/>
-        <result column="task_id" property="taskId" jdbcType="VARCHAR"/>
-        <result column="user_id" property="userId" jdbcType="VARCHAR"/>
-        <result column="reminder_type" property="reminderType" jdbcType="TINYINT"/>
-        <result column="reminder_channel" property="reminderChannel" jdbcType="TINYINT"/>
-        <result column="reminder_status" property="reminderStatus" jdbcType="TINYINT"/>
-        <result column="reminder_content" property="reminderContent" jdbcType="LONGVARCHAR"/>
-        <result column="scheduled_time" property="scheduledTime" jdbcType="TIMESTAMP"/>
-        <result column="sent_time" property="sentTime" jdbcType="TIMESTAMP"/>
-        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
-        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <id column="id" property="id" />
+        <result column="task_id" property="taskId" />
+        <result column="user_id" property="userId" />
+        <result column="reminder_type" property="reminderType" />
+        <result column="remind_time" property="remindTime" />
+        <result column="status" property="status" />
+        <result column="sent_time" property="sentTime" />
+        <result column="message_id" property="messageId" />
+        <result column="retry_count" property="retryCount" />
+        <result column="create_time" property="createTime" />
+        <result column="update_time" property="updateTime" />
     </resultMap>
 
     <!-- 基础字段 -->
     <sql id="Base_Column_List">
-        id, task_id, user_id, reminder_type, reminder_channel, reminder_status, 
-        reminder_content, scheduled_time, sent_time, create_time, update_time
+        id, task_id, user_id, reminder_type, remind_time, status, 
+        sent_time, message_id, retry_count, create_time, update_time
     </sql>
 
-    <!-- 插入提醒记录 -->
-    <insert id="insert" parameterType="com.growth.growth.model.po.ReminderRecord">
-        INSERT INTO reminder_record (
-            id, task_id, user_id, reminder_type, reminder_channel, reminder_status,
-            reminder_content, scheduled_time, sent_time, create_time, update_time
+    <!-- ==================== 分表操作SQL ====================  -->
+    
+    <!-- 向指定分片表插入提醒记录 -->
+    <insert id="insertIntoShard">
+        INSERT INTO ${tableName} (
+            id, task_id, user_id, reminder_type, remind_time, status,
+            sent_time, message_id, retry_count, create_time, update_time
         ) VALUES (
-            #{id,jdbcType=VARCHAR}, #{taskId,jdbcType=VARCHAR}, #{userId,jdbcType=VARCHAR},
-            #{reminderType,jdbcType=TINYINT}, #{reminderChannel,jdbcType=TINYINT}, 
-            #{reminderStatus,jdbcType=TINYINT}, #{reminderContent,jdbcType=LONGVARCHAR},
-            #{scheduledTime,jdbcType=TIMESTAMP}, #{sentTime,jdbcType=TIMESTAMP},
-            #{createTime,jdbcType=TIMESTAMP}, #{updateTime,jdbcType=TIMESTAMP}
+            #{record.id}, #{record.taskId}, #{record.userId}, #{record.reminderType}, 
+            #{record.remindTime}, #{record.status}, #{record.sentTime}, #{record.messageId}, 
+            #{record.retryCount}, #{record.createTime}, #{record.updateTime}
         )
     </insert>
 
-    <!-- 批量插入提醒记录 -->
-    <insert id="batchInsert" parameterType="java.util.List">
-        INSERT INTO reminder_record (
-            id, task_id, user_id, reminder_type, reminder_channel, reminder_status,
-            reminder_content, scheduled_time, sent_time, create_time, update_time
-        ) VALUES
-        <foreach collection="records" item="record" separator=",">
-            (#{record.id,jdbcType=VARCHAR}, #{record.taskId,jdbcType=VARCHAR}, 
-             #{record.userId,jdbcType=VARCHAR}, #{record.reminderType,jdbcType=TINYINT}, 
-             #{record.reminderChannel,jdbcType=TINYINT}, #{record.reminderStatus,jdbcType=TINYINT},
-             #{record.reminderContent,jdbcType=LONGVARCHAR}, #{record.scheduledTime,jdbcType=TIMESTAMP},
-             #{record.sentTime,jdbcType=TIMESTAMP}, #{record.createTime,jdbcType=TIMESTAMP}, 
-             #{record.updateTime,jdbcType=TIMESTAMP})
+    <!-- 向指定分片表批量插入提醒记录 -->
+    <insert id="batchInsertIntoShard">
+        INSERT INTO ${tableName} (
+            id, task_id, user_id, reminder_type, remind_time, status,
+            sent_time, message_id, retry_count, create_time, update_time
+        ) VALUES 
+        <foreach collection="records" item="item" separator=",">
+            (
+                #{item.id}, #{item.taskId}, #{item.userId}, #{item.reminderType}, 
+                #{item.remindTime}, #{item.status}, #{item.sentTime}, #{item.messageId}, 
+                #{item.retryCount}, #{item.createTime}, #{item.updateTime}
+            )
         </foreach>
     </insert>
 
-    <!-- 根据ID查询提醒记录 -->
-    <select id="selectById" parameterType="java.lang.String" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM reminder_record
-        WHERE id = #{id,jdbcType=VARCHAR}
+    <!-- 从指定分片表根据ID查询提醒记录 -->
+    <select id="selectByIdFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        WHERE id = #{id}
     </select>
 
-    <!-- 根据任务ID查询提醒记录 -->
-    <select id="selectByTaskId" parameterType="java.lang.String" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM reminder_record
-        WHERE task_id = #{taskId,jdbcType=VARCHAR}
-        ORDER BY scheduled_time ASC
+    <!-- 从指定分片表根据任务ID查询提醒记录 -->
+    <select id="selectByTaskIdFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        WHERE task_id = #{taskId}
+        ORDER BY remind_time ASC
     </select>
 
-    <!-- 根据用户ID查询提醒记录 -->
-    <select id="selectByUserId" parameterType="java.lang.String" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM reminder_record
-        WHERE user_id = #{userId,jdbcType=VARCHAR}
-        ORDER BY create_time DESC
+    <!-- 从指定分片表根据用户ID查询提醒记录 -->
+    <select id="selectByUserIdFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        WHERE user_id = #{userId}
+        ORDER BY remind_time DESC
     </select>
 
-    <!-- 根据用户ID和状态查询提醒记录 -->
-    <select id="selectByUserIdAndStatus" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM reminder_record
-        WHERE user_id = #{userId,jdbcType=VARCHAR}
-        AND reminder_status = #{status,jdbcType=TINYINT}
-        ORDER BY create_time DESC
-    </select>
-
-    <!-- 查询待发送的提醒记录 -->
-    <select id="selectPendingReminders" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM reminder_record
-        WHERE reminder_status = 0
-        AND scheduled_time <![CDATA[ <= ]]> #{currentTime,jdbcType=TIMESTAMP}
-        ORDER BY scheduled_time ASC
-        <if test="limit != null">
-            LIMIT #{limit}
-        </if>
-    </select>
-
-    <!-- 查询指定时间范围内需要发送的提醒 -->
-    <select id="selectRemindersByTimeRange" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM reminder_record
-        WHERE scheduled_time BETWEEN #{startTime,jdbcType=TIMESTAMP} AND #{endTime,jdbcType=TIMESTAMP}
+    <!-- 从指定分片表根据用户ID和状态查询提醒记录 -->
+    <select id="selectByUserIdAndStatusFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        WHERE user_id = #{userId}
         <if test="status != null">
-            AND reminder_status = #{status,jdbcType=TINYINT}
+            AND status = #{status}
         </if>
-        ORDER BY scheduled_time ASC
+        ORDER BY remind_time DESC
     </select>
 
-    <!-- 更新提醒状态 -->
-    <update id="updateStatus">
-        UPDATE reminder_record
-        SET reminder_status = #{status,jdbcType=TINYINT},
-            update_time = #{updateTime,jdbcType=TIMESTAMP}
-            <if test="sentTime != null">
-                , sent_time = #{sentTime,jdbcType=TIMESTAMP}
+    <!-- 从指定分片表查询指定时间范围内需要发送的提醒 -->
+    <select id="selectRemindersByTimeRangeFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        WHERE 
+            remind_time BETWEEN #{startTime} AND #{endTime}
+            <if test="status != null">
+                AND status = #{status}
             </if>
-        WHERE id = #{id,jdbcType=VARCHAR}
-    </update>
-
-    <!-- 批量更新提醒状态为已发送 -->
-    <update id="batchUpdateToSent">
-        UPDATE reminder_record
-        SET reminder_status = 1,
-            sent_time = #{sentTime,jdbcType=TIMESTAMP},
-            update_time = #{updateTime,jdbcType=TIMESTAMP}
-        WHERE id IN
-        <foreach collection="ids" item="id" open="(" separator="," close=")">
-            #{id}
-        </foreach>
-    </update>
-
-    <!-- 批量更新提醒状态为发送失败 -->
-    <update id="batchUpdateToFailed">
-        UPDATE reminder_record
-        SET reminder_status = 2,
-            update_time = #{updateTime,jdbcType=TIMESTAMP}
-        WHERE id IN
-        <foreach collection="ids" item="id" open="(" separator="," close=")">
-            #{id}
-        </foreach>
-    </update>
-
-    <!-- 根据任务ID和提醒类型查询是否已存在记录 -->
-    <select id="countByTaskIdAndType" resultType="int">
-        SELECT COUNT(*)
-        FROM reminder_record
-        WHERE task_id = #{taskId,jdbcType=VARCHAR}
-        AND reminder_type = #{reminderType,jdbcType=TINYINT}
+        ORDER BY remind_time ASC
     </select>
 
-    <!-- 查询指定任务和类型的提醒记录 -->
-    <select id="selectByTaskIdAndType" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM reminder_record
-        WHERE task_id = #{taskId,jdbcType=VARCHAR}
-        AND reminder_type = #{reminderType,jdbcType=TINYINT}
+    <!-- 从指定分片表更新提醒状态 -->
+    <update id="updateStatusInShard">
+        UPDATE ${tableName}
+        SET 
+            status = #{status},
+            <if test="sentTime != null">
+                sent_time = #{sentTime},
+            </if>
+            update_time = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 从指定分片表根据任务ID和提醒类型查询是否已存在记录 -->
+    <select id="countByTaskIdAndTypeFromShard" resultType="int">
+        SELECT COUNT(*)
+        FROM ${tableName}
+        WHERE task_id = #{taskId}
+        AND reminder_type = #{reminderType}
+    </select>
+
+    <!-- 从指定分片表查询指定任务和类型的提醒记录 -->
+    <select id="selectByTaskIdAndTypeFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        WHERE task_id = #{taskId}
+        AND reminder_type = #{reminderType}
         LIMIT 1
     </select>
 
-    <!-- 统计用户提醒记录数量 -->
-    <select id="countByUserIdAndStatus" resultType="int">
+    <!-- 从指定分片表统计用户提醒记录数量 -->
+    <select id="countByUserIdAndStatusFromShard" resultType="int">
         SELECT COUNT(*)
-        FROM reminder_record
-        WHERE user_id = #{userId,jdbcType=VARCHAR}
+        FROM ${tableName}
+        WHERE user_id = #{userId}
         <if test="status != null">
-            AND reminder_status = #{status,jdbcType=TINYINT}
+            AND status = #{status}
         </if>
     </select>
 
-    <!-- 分页查询提醒记录 -->
-    <select id="selectRemindersPaginated" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM reminder_record
-        <where>
-            <if test="status != null">
-                AND reminder_status = #{status,jdbcType=TINYINT}
-            </if>
-        </where>
-        ORDER BY create_time DESC
-        LIMIT #{offset}, #{limit}
-    </select>
-
-    <!-- 删除过期的提醒记录（物理删除，用于清理历史数据） -->
-    <delete id="deleteExpiredRecords">
-        DELETE FROM reminder_record
-        WHERE scheduled_time <![CDATA[ <= ]]> #{expiredBefore,jdbcType=TIMESTAMP}
-        AND reminder_status IN (1, 2)
-    </delete>
-
-    <!-- 取消任务的所有提醒 -->
-    <update id="cancelTaskReminders">
-        UPDATE reminder_record
-        SET reminder_status = #{status,jdbcType=TINYINT},
-            update_time = #{updateTime,jdbcType=TIMESTAMP}
-        WHERE task_id = #{taskId,jdbcType=VARCHAR}
-        AND reminder_status = 0
+    <!-- 从指定分片表取消任务的所有提醒 -->
+    <update id="cancelTaskRemindersInShard">
+        UPDATE ${tableName}
+        SET 
+            status = #{status},
+            update_time = #{updateTime}
+        WHERE task_id = #{taskId}
+        AND status = 0
     </update>
 
-    <!-- 根据状态查询提醒记录 -->
-    <select id="selectByStatus" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM reminder_record
-        WHERE reminder_status = #{status,jdbcType=TINYINT}
-        ORDER BY create_time DESC
-    </select>
-
-    <!-- 根据时间范围查询提醒记录 -->
-    <select id="selectByTimeRange" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
-        FROM reminder_record
-        WHERE scheduled_time BETWEEN #{startTime,jdbcType=TIMESTAMP} AND #{endTime,jdbcType=TIMESTAMP}
-        ORDER BY scheduled_time ASC
-    </select>
-
-    <!-- 批量更新提醒状态 -->
-    <update id="batchUpdateStatus">
-        UPDATE reminder_record
-        SET reminder_status = #{status,jdbcType=TINYINT},
-            update_time = #{updateTime,jdbcType=TIMESTAMP}
-            <if test="sentTime != null">
-                , sent_time = #{sentTime,jdbcType=TIMESTAMP}
-            </if>
-        WHERE id IN
-        <foreach collection="reminderIds" item="id" open="(" separator="," close=")">
-            #{id}
-        </foreach>
-    </update>
-
-    <!-- 删除过期提醒记录 -->
-    <delete id="deleteExpiredReminders">
-        DELETE FROM reminder_record
-        WHERE scheduled_time <![CDATA[ <= ]]> #{expiredBefore,jdbcType=TIMESTAMP}
-        AND reminder_status IN (1, 2)
-    </delete>
-
-    <!-- 根据状态统计提醒记录数量 -->
-    <select id="countByStatus" resultType="long">
-        SELECT COUNT(*)
-        FROM reminder_record
-        WHERE reminder_status = #{status,jdbcType=TINYINT}
-    </select>
-
-    <!-- 根据用户ID统计提醒记录数量 -->
-    <select id="countByUserId" resultType="long">
-        SELECT COUNT(*)
-        FROM reminder_record
-        WHERE user_id = #{userId,jdbcType=VARCHAR}
-    </select>
+    <!-- ==================== 跨分片操作SQL（需要在Service层实现） ====================  -->
+    
+    <!-- 查询待发送的提醒记录 - 需要在Service层遍历所有分片 -->
+    <!-- 批量更新提醒状态为已发送 - 需要在Service层根据记录ID路由到对应分片 -->
+    <!-- 批量更新提醒状态为发送失败 - 需要在Service层根据记录ID路由到对应分片 -->
+    <!-- 分页查询提醒记录 - 需要在Service层聚合所有分片结果 -->
+    <!-- 删除过期的提醒记录 - 需要在Service层遍历所有分片 -->
+    <!-- 根据状态查询提醒记录 - 需要在Service层遍历所有分片 -->
+    <!-- 根据时间范围查询提醒记录 - 需要在Service层遍历所有分片 -->
+    <!-- 批量更新提醒状态 - 需要在Service层根据记录ID路由到对应分片 -->
+    <!-- 根据状态统计提醒记录数量 - 需要在Service层汇总所有分片统计结果 -->
+    <!-- 查询失败的提醒记录 - 需要在Service层遍历所有分片 -->
 
 </mapper> 

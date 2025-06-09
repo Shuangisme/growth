@@ -222,7 +222,8 @@ public class ReminderServiceImpl implements ReminderService {
         }
 
         try {
-            return reminderRecordMapper.selectByUserId(userId);
+            String tableName = "reminder_record_" + Math.abs(userId.hashCode() % 16);
+            return reminderRecordMapper.selectByUserIdFromShard(tableName, userId);
         } catch (Exception e) {
             log.error("查询用户提醒记录异常，用户ID: {}", userId, e);
             return null;
@@ -265,6 +266,7 @@ public class ReminderServiceImpl implements ReminderService {
         }
 
         try {
+            // 通过主键查找分片并更新状态
             int result = reminderRecordMapper.updateStatus(reminderId, status, statusTime, new Date());
             if (result > 0) {
                 log.debug("更新提醒状态成功，提醒ID: {}, 状态: {}", reminderId, status);
@@ -635,27 +637,28 @@ public class ReminderServiceImpl implements ReminderService {
 
     @Override
     public List<ReminderRecord> getUserReminders(String userId, Integer status) {
-        try {
-            if (!StringUtils.hasText(userId)) {
-                log.warn("获取用户提醒记录参数无效: userId={}", userId);
-                return new ArrayList<>();
-            }
+        if (!StringUtils.hasText(userId)) {
+            log.warn("获取用户提醒记录参数无效: userId={}", userId);
+            return new ArrayList<>();
+        }
 
+        try {
             List<ReminderRecord> reminders;
             if (status != null) {
                 // 按状态过滤
-                reminders = reminderRecordMapper.selectByUserIdAndStatus(userId, status);
+                String tableName = "reminder_record_" + Math.abs(userId.hashCode() % 16);
+                reminders = reminderRecordMapper.selectByUserIdAndStatusFromShard(tableName, userId, status);
             } else {
-                // 获取所有状态的提醒记录
-                reminders = getRemindersByUserId(userId);
+                // 查询所有状态
+                String tableName = "reminder_record_" + Math.abs(userId.hashCode() % 16);
+                reminders = reminderRecordMapper.selectByUserIdFromShard(tableName, userId);
             }
             
             log.debug("获取用户提醒记录: userId={}, status={}, 结果数量={}", userId, status, reminders.size());
-            
             return reminders;
             
         } catch (Exception e) {
-            log.error("获取用户提醒记录失败: userId={}, status={}", userId, status, e);
+            log.error("获取用户提醒记录异常: userId={}, status={}", userId, status, e);
             return new ArrayList<>();
         }
     }
@@ -669,15 +672,18 @@ public class ReminderServiceImpl implements ReminderService {
             }
             
             Date failedTime = new Date();
-            boolean result = updateReminderStatus(reminderId, ReminderRecord.ReminderStatus.FAILED.getCode(), failedTime);
             
-            if (result) {
+            // 更新状态和失败时间
+            int result = reminderRecordMapper.updateStatus(reminderId, 
+                ReminderRecord.ReminderStatus.FAILED.getCode(), failedTime, failedTime);
+            
+            if (result > 0) {
                 log.debug("标记提醒为失败状态成功: reminderId={}", reminderId);
+                return true;
             } else {
-                log.warn("标记提醒为失败状态失败: reminderId={}", reminderId);
+                log.warn("标记提醒为失败状态失败，可能记录不存在: reminderId={}", reminderId);
+                return false;
             }
-            
-            return result;
             
         } catch (Exception e) {
             log.error("标记提醒为失败状态异常: reminderId={}", reminderId, e);
@@ -688,23 +694,29 @@ public class ReminderServiceImpl implements ReminderService {
     @Override
     public boolean markReminderAsSent(String reminderId, Date sentTime) {
         try {
-            if (!StringUtils.hasText(reminderId) || sentTime == null) {
-                log.warn("标记提醒为已发送参数无效: reminderId={}, sentTime={}", reminderId, sentTime);
+            if (!StringUtils.hasText(reminderId)) {
+                log.warn("标记提醒为已发送参数无效: reminderId={}", reminderId);
                 return false;
             }
             
-            boolean result = updateReminderStatus(reminderId, ReminderRecord.ReminderStatus.SENT.getCode(), sentTime);
-            
-            if (result) {
-                log.debug("标记提醒为已发送状态成功: reminderId={}, sentTime={}", reminderId, sentTime);
-            } else {
-                log.warn("标记提醒为已发送状态失败: reminderId={}", reminderId);
+            if (sentTime == null) {
+                sentTime = new Date();
             }
             
-            return result;
+            // 更新状态和发送时间
+            int result = reminderRecordMapper.updateStatus(reminderId, 
+                ReminderRecord.ReminderStatus.SENT.getCode(), sentTime, new Date());
+            
+            if (result > 0) {
+                log.debug("标记提醒为已发送状态成功: reminderId={}", reminderId);
+                return true;
+            } else {
+                log.warn("标记提醒为已发送状态失败，可能记录不存在: reminderId={}", reminderId);
+                return false;
+            }
             
         } catch (Exception e) {
-            log.error("标记提醒为已发送状态异常: reminderId={}, sentTime={}", reminderId, sentTime, e);
+            log.error("标记提醒为已发送状态异常: reminderId={}", reminderId, e);
             return false;
         }
     }
@@ -722,7 +734,7 @@ public class ReminderServiceImpl implements ReminderService {
             
             for (String reminderId : reminderIds) {
                 try {
-                    // 查询提醒记录
+                    // 查询提醒记录（通过主键自动查找分片）
                     ReminderRecord reminder = reminderRecordMapper.selectById(reminderId);
                     if (reminder == null) {
                         log.warn("提醒记录不存在: reminderId={}", reminderId);
@@ -773,7 +785,7 @@ public class ReminderServiceImpl implements ReminderService {
                 return false;
             }
             
-            // 查询提醒记录
+            // 查询提醒记录（通过主键自动查找分片）
             ReminderRecord reminder = reminderRecordMapper.selectById(reminderId);
             if (reminder == null) {
                 log.warn("提醒记录不存在: reminderId={}", reminderId);

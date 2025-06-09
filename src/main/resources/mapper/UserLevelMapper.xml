@@ -1,137 +1,76 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.growth.growth.mapper.UserLevelMapper">
 
-    <!-- 结果映射 -->
-    <resultMap id="UserLevelResultMap" type="com.growth.growth.model.po.UserLevel">
-        <id column="id" property="id"/>
-        <result column="user_id" property="userId"/>
-        <result column="current_level" property="currentLevel"/>
-        <result column="level_name" property="levelName"/>
-        <result column="total_points" property="totalPoints"/>
-        <result column="level_points" property="levelPoints"/>
-        <result column="next_level_points" property="nextLevelPoints"/>
-        <result column="level_benefits" property="levelBenefits"/>
-        <result column="level_achieve_time" property="levelAchieveTime"/>
-        <result column="last_update_time" property="lastUpdateTime"/>
-        <result column="create_time" property="createTime"/>
+    <resultMap id="BaseResultMap" type="com.growth.growth.model.po.UserLevel">
+        <id column="id" property="id" />
+        <result column="user_id" property="userId" />
+        <result column="current_level" property="currentLevel" />
+        <result column="total_points" property="totalPoints" />
+        <result column="current_month_points" property="currentMonthPoints" />
+        <result column="last_upgrade_time" property="lastUpgradeTime" />
+        <result column="status" property="status" />
+        <result column="create_time" property="createTime" />
+        <result column="update_time" property="updateTime" />
     </resultMap>
-
-    <!-- 基础列 -->
+    
     <sql id="Base_Column_List">
-        id, user_id, current_level, level_name, total_points, level_points, 
-        next_level_points, level_benefits, level_achieve_time, last_update_time, create_time
+        id, user_id, current_level, total_points, current_month_points, 
+        last_upgrade_time, status, create_time, update_time
     </sql>
 
-    <!-- 根据用户ID查询用户等级 -->
-    <select id="selectByUserId" resultMap="UserLevelResultMap">
+    <!-- ==================== 分表操作SQL ====================  -->
+    
+    <!-- 从指定分片表根据用户ID查询用户等级 -->
+    <select id="selectByUserIdFromShard" resultMap="BaseResultMap">
         SELECT 
-        <include refid="Base_Column_List"/>
-        FROM user_level
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
         WHERE user_id = #{userId}
     </select>
 
-    <!-- 插入用户等级记录 -->
-    <insert id="insert" parameterType="com.growth.growth.model.po.UserLevel">
-        INSERT INTO user_level (
-            id, user_id, current_level, level_name, total_points, level_points,
-            next_level_points, level_benefits, level_achieve_time, last_update_time, create_time
+    <!-- 向指定分片表插入用户等级记录 -->
+    <insert id="insertIntoShard">
+        INSERT INTO ${tableName} (
+            id, user_id, current_level, total_points, current_month_points,
+            last_upgrade_time, status, create_time, update_time
         ) VALUES (
-            #{id}, #{userId}, #{currentLevel}, #{levelName}, #{totalPoints}, #{levelPoints},
-            #{nextLevelPoints}, #{levelBenefits}, #{levelAchieveTime}, #{lastUpdateTime}, #{createTime}
+            #{userLevel.id}, #{userLevel.userId}, #{userLevel.currentLevel}, 
+            #{userLevel.totalPoints}, #{userLevel.currentMonthPoints}, 
+            #{userLevel.lastUpgradeTime}, #{userLevel.status}, 
+            #{userLevel.createTime}, #{userLevel.updateTime}
         )
     </insert>
 
-    <!-- 更新用户等级 -->
-    <update id="updateByUserId" parameterType="com.growth.growth.model.po.UserLevel">
-        UPDATE user_level SET
-            current_level = #{currentLevel},
-            level_name = #{levelName},
-            total_points = #{totalPoints},
-            level_points = #{levelPoints},
-            next_level_points = #{nextLevelPoints},
-            level_benefits = #{levelBenefits},
-            level_achieve_time = #{levelAchieveTime},
-            last_update_time = NOW()
+    <!-- 从指定分片表更新用户等级 -->
+    <update id="updateByUserIdInShard">
+        UPDATE ${tableName}
+        <set>
+            <if test="userLevel.currentLevel != null">current_level = #{userLevel.currentLevel},</if>
+            <if test="userLevel.totalPoints != null">total_points = #{userLevel.totalPoints},</if>
+            <if test="userLevel.currentMonthPoints != null">current_month_points = #{userLevel.currentMonthPoints},</if>
+            <if test="userLevel.lastUpgradeTime != null">last_upgrade_time = #{userLevel.lastUpgradeTime},</if>
+            <if test="userLevel.status != null">status = #{userLevel.status},</if>
+            <if test="userLevel.updateTime != null">update_time = #{userLevel.updateTime},</if>
+        </set>
+        WHERE user_id = #{userLevel.userId}
+    </update>
+
+    <!-- 从指定分片表删除用户等级记录 -->
+    <delete id="deleteByUserIdFromShard">
+        DELETE FROM ${tableName}
         WHERE user_id = #{userId}
-    </update>
-
-    <!-- 批量更新用户等级 -->
-    <update id="batchUpdate">
-        <foreach collection="userLevels" item="item" separator=";">
-            UPDATE user_level SET
-                current_level = #{item.currentLevel},
-                level_name = #{item.levelName},
-                total_points = #{item.totalPoints},
-                level_points = #{item.levelPoints},
-                next_level_points = #{item.nextLevelPoints},
-                level_benefits = #{item.levelBenefits},
-                level_achieve_time = #{item.levelAchieveTime},
-                last_update_time = NOW()
-            WHERE user_id = #{item.userId}
-        </foreach>
-    </update>
-
-    <!-- 删除用户等级记录 -->
-    <delete id="deleteByUserId">
-        DELETE FROM user_level WHERE user_id = #{userId}
     </delete>
 
-    <!-- 根据等级查询用户列表 -->
-    <select id="selectByLevel" resultMap="UserLevelResultMap">
-        SELECT 
-        <include refid="Base_Column_List"/>
-        FROM user_level
-        WHERE current_level = #{level}
-        ORDER BY level_achieve_time DESC
-    </select>
-
-    <!-- 查询积分范围内的用户 -->
-    <select id="selectByPointsRange" resultMap="UserLevelResultMap">
-        SELECT 
-        <include refid="Base_Column_List"/>
-        FROM user_level
-        WHERE total_points BETWEEN #{minPoints} AND #{maxPoints}
-        ORDER BY total_points DESC
-    </select>
-
-    <!-- 统计各等级用户数量 -->
-    <select id="countByLevel" resultType="java.util.Map">
-        SELECT 
-            current_level as level,
-            level_name as levelName,
-            COUNT(*) as count
-        FROM user_level
-        GROUP BY current_level, level_name
-        ORDER BY current_level
-    </select>
-
-    <!-- 查询需要升级的用户 -->
-    <select id="selectUsersNeedUpgrade" resultMap="UserLevelResultMap">
-        SELECT 
-        <include refid="Base_Column_List"/>
-        FROM user_level ul
-        WHERE EXISTS (
-            SELECT 1 FROM level_config lc 
-            WHERE lc.level > ul.current_level 
-            AND ul.total_points >= lc.min_total_points
-            AND lc.status = 1
-        )
-        ORDER BY total_points DESC
-    </select>
-
-    <!-- 分页查询用户等级列表 -->
-    <select id="selectPage" resultMap="UserLevelResultMap">
-        SELECT 
-        <include refid="Base_Column_List"/>
-        FROM user_level
-        ORDER BY total_points DESC, level_achieve_time DESC
-        LIMIT #{offset}, #{pageSize}
-    </select>
-
-    <!-- 统计用户总数 -->
-    <select id="countTotal" resultType="java.lang.Long">
-        SELECT COUNT(*) FROM user_level
-    </select>
+    <!-- ==================== 跨分片操作SQL（需要在Service层实现） ====================  -->
+    
+    <!-- 批量根据用户ID查询用户等级 - 需要在Service层根据userId路由到对应分片 -->
+    <!-- 批量更新用户等级 - 需要在Service层根据userId路由到对应分片 -->
+    <!-- 根据等级查询用户列表 - 需要在Service层遍历所有分片 -->
+    <!-- 查询积分范围内的用户 - 需要在Service层遍历所有分片 -->
+    <!-- 统计各等级用户数量 - 需要在Service层遍历所有分片并汇总 -->
+    <!-- 查询需要升级的用户 - 需要在Service层遍历所有分片 -->
+    <!-- 分页查询用户等级列表 - 需要在Service层聚合所有分片结果 -->
+    <!-- 统计用户总数 - 需要在Service层汇总所有分片统计结果 -->
 
 </mapper> 

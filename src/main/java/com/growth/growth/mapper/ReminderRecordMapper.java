@@ -14,52 +14,137 @@ import java.util.List;
 @Mapper
 public interface ReminderRecordMapper {
 
+    // ==================== 分表操作方法 ====================
+    
     /**
-     * 插入提醒记录
+     * 向指定分片表插入提醒记录
+     * @param tableName 分片表名
      * @param record 提醒记录对象
      * @return 影响行数
      */
-    int insert(ReminderRecord record);
+    int insertIntoShard(@Param("tableName") String tableName, @Param("record") ReminderRecord record);
 
     /**
-     * 批量插入提醒记录
+     * 向指定分片表批量插入提醒记录
+     * @param tableName 分片表名
      * @param records 提醒记录列表
      * @return 影响行数
      */
-    int batchInsert(@Param("records") List<ReminderRecord> records);
+    int batchInsertIntoShard(@Param("tableName") String tableName, @Param("records") List<ReminderRecord> records);
 
     /**
-     * 根据ID查询提醒记录
+     * 从指定分片表根据ID查询提醒记录
+     * @param tableName 分片表名
      * @param id 记录ID
      * @return 提醒记录对象
      */
-    ReminderRecord selectById(@Param("id") String id);
+    ReminderRecord selectByIdFromShard(@Param("tableName") String tableName, @Param("id") String id);
 
     /**
-     * 根据任务ID查询提醒记录
+     * 从指定分片表根据任务ID查询提醒记录
+     * @param tableName 分片表名
      * @param taskId 任务ID
      * @return 提醒记录列表
      */
-    List<ReminderRecord> selectByTaskId(@Param("taskId") String taskId);
+    List<ReminderRecord> selectByTaskIdFromShard(@Param("tableName") String tableName, @Param("taskId") String taskId);
 
     /**
-     * 根据用户ID查询提醒记录
+     * 从指定分片表根据用户ID查询提醒记录
+     * @param tableName 分片表名
      * @param userId 用户ID
      * @return 提醒记录列表
      */
-    List<ReminderRecord> selectByUserId(@Param("userId") String userId);
+    List<ReminderRecord> selectByUserIdFromShard(@Param("tableName") String tableName, @Param("userId") String userId);
 
     /**
-     * 根据用户ID和状态查询提醒记录
+     * 从指定分片表根据用户ID和状态查询提醒记录
+     * @param tableName 分片表名
      * @param userId 用户ID
      * @param status 提醒状态
      * @return 提醒记录列表
      */
-    List<ReminderRecord> selectByUserIdAndStatus(@Param("userId") String userId, 
-                                                  @Param("status") Integer status);
+    List<ReminderRecord> selectByUserIdAndStatusFromShard(@Param("tableName") String tableName,
+                                                          @Param("userId") String userId, 
+                                                          @Param("status") Integer status);
 
     /**
-     * 查询待发送的提醒记录
+     * 从指定分片表查询指定时间范围内需要发送的提醒
+     * @param tableName 分片表名
+     * @param startTime 开始时间
+     * @param endTime 结束时间
+     * @param status 状态
+     * @return 提醒记录列表
+     */
+    List<ReminderRecord> selectRemindersByTimeRangeFromShard(@Param("tableName") String tableName,
+                                                             @Param("startTime") Date startTime,
+                                                             @Param("endTime") Date endTime,
+                                                             @Param("status") Integer status);
+
+    /**
+     * 从指定分片表更新提醒状态
+     * @param tableName 分片表名
+     * @param id 记录ID
+     * @param status 新状态
+     * @param sentTime 发送时间（可选）
+     * @param updateTime 更新时间
+     * @return 影响行数
+     */
+    int updateStatusInShard(@Param("tableName") String tableName,
+                           @Param("id") String id,
+                           @Param("status") Integer status,
+                           @Param("sentTime") Date sentTime,
+                           @Param("updateTime") Date updateTime);
+
+    /**
+     * 从指定分片表根据任务ID和提醒类型查询是否已存在记录
+     * @param tableName 分片表名
+     * @param taskId 任务ID
+     * @param reminderType 提醒类型
+     * @return 记录数量
+     */
+    int countByTaskIdAndTypeFromShard(@Param("tableName") String tableName,
+                                     @Param("taskId") String taskId, 
+                                     @Param("reminderType") Integer reminderType);
+
+    /**
+     * 从指定分片表查询指定任务和类型的提醒记录
+     * @param tableName 分片表名
+     * @param taskId 任务ID
+     * @param reminderType 提醒类型
+     * @return 提醒记录
+     */
+    ReminderRecord selectByTaskIdAndTypeFromShard(@Param("tableName") String tableName,
+                                                 @Param("taskId") String taskId,
+                                                 @Param("reminderType") Integer reminderType);
+
+    /**
+     * 从指定分片表统计用户提醒记录数量
+     * @param tableName 分片表名
+     * @param userId 用户ID
+     * @param status 状态（可选）
+     * @return 记录数量
+     */
+    int countByUserIdAndStatusFromShard(@Param("tableName") String tableName,
+                                       @Param("userId") String userId,
+                                       @Param("status") Integer status);
+
+    /**
+     * 从指定分片表取消任务的所有提醒
+     * @param tableName 分片表名
+     * @param taskId 任务ID
+     * @param status 取消状态
+     * @param updateTime 更新时间
+     * @return 影响行数
+     */
+    int cancelTaskRemindersInShard(@Param("tableName") String tableName,
+                                  @Param("taskId") String taskId,
+                                  @Param("status") Integer status,
+                                  @Param("updateTime") Date updateTime);
+
+    // ==================== 跨分片操作方法 ====================
+    
+    /**
+     * 查询待发送的提醒记录（跨所有分片）
      * @param currentTime 当前时间
      * @param limit 限制数量
      * @return 待发送记录列表
@@ -68,31 +153,7 @@ public interface ReminderRecordMapper {
                                                  @Param("limit") Integer limit);
 
     /**
-     * 查询指定时间范围内需要发送的提醒
-     * @param startTime 开始时间
-     * @param endTime 结束时间
-     * @param status 状态
-     * @return 提醒记录列表
-     */
-    List<ReminderRecord> selectRemindersByTimeRange(@Param("startTime") Date startTime,
-                                                     @Param("endTime") Date endTime,
-                                                     @Param("status") Integer status);
-
-    /**
-     * 更新提醒状态
-     * @param id 记录ID
-     * @param status 新状态
-     * @param sentTime 发送时间（可选）
-     * @param updateTime 更新时间
-     * @return 影响行数
-     */
-    int updateStatus(@Param("id") String id,
-                     @Param("status") Integer status,
-                     @Param("sentTime") Date sentTime,
-                     @Param("updateTime") Date updateTime);
-
-    /**
-     * 批量更新提醒状态为已发送
+     * 批量更新提醒状态为已发送（跨分片）
      * @param ids 记录ID列表
      * @param sentTime 发送时间
      * @param updateTime 更新时间
@@ -103,7 +164,7 @@ public interface ReminderRecordMapper {
                           @Param("updateTime") Date updateTime);
 
     /**
-     * 批量更新提醒状态为发送失败
+     * 批量更新提醒状态为发送失败（跨分片）
      * @param ids 记录ID列表
      * @param updateTime 更新时间
      * @return 影响行数
@@ -112,34 +173,7 @@ public interface ReminderRecordMapper {
                             @Param("updateTime") Date updateTime);
 
     /**
-     * 根据任务ID和提醒类型查询是否已存在记录
-     * @param taskId 任务ID
-     * @param reminderType 提醒类型
-     * @return 记录数量
-     */
-    int countByTaskIdAndType(@Param("taskId") String taskId, 
-                             @Param("reminderType") Integer reminderType);
-
-    /**
-     * 查询指定任务和类型的提醒记录
-     * @param taskId 任务ID
-     * @param reminderType 提醒类型
-     * @return 提醒记录
-     */
-    ReminderRecord selectByTaskIdAndType(@Param("taskId") String taskId,
-                                         @Param("reminderType") Integer reminderType);
-
-    /**
-     * 统计用户提醒记录数量
-     * @param userId 用户ID
-     * @param status 状态（可选）
-     * @return 记录数量
-     */
-    int countByUserIdAndStatus(@Param("userId") String userId,
-                               @Param("status") Integer status);
-
-    /**
-     * 分页查询提醒记录
+     * 分页查询提醒记录（跨所有分片）
      * @param offset 偏移量
      * @param limit 限制数量
      * @param status 状态（可选）
@@ -150,32 +184,21 @@ public interface ReminderRecordMapper {
                                                    @Param("status") Integer status);
 
     /**
-     * 删除过期的提醒记录（物理删除，用于清理历史数据）
+     * 删除过期的提醒记录（物理删除，用于清理历史数据）（跨所有分片）
      * @param expiredBefore 过期时间之前
      * @return 删除行数
      */
     int deleteExpiredRecords(@Param("expiredBefore") Date expiredBefore);
 
     /**
-     * 取消任务的所有提醒
-     * @param taskId 任务ID
-     * @param status 取消状态
-     * @param updateTime 更新时间
-     * @return 影响行数
-     */
-    int cancelTaskReminders(@Param("taskId") String taskId,
-                            @Param("status") Integer status,
-                            @Param("updateTime") Date updateTime);
-
-    /**
-     * 根据状态查询提醒记录
+     * 根据状态查询提醒记录（跨所有分片）
      * @param status 状态
      * @return 提醒记录列表
      */
     List<ReminderRecord> selectByStatus(@Param("status") Integer status);
 
     /**
-     * 根据时间范围查询提醒记录
+     * 根据时间范围查询提醒记录（跨所有分片）
      * @param startTime 开始时间
      * @param endTime 结束时间
      * @return 提醒记录列表
@@ -184,7 +207,7 @@ public interface ReminderRecordMapper {
                                            @Param("endTime") Date endTime);
 
     /**
-     * 批量更新提醒状态
+     * 批量更新提醒状态（跨分片）
      * @param reminderIds 提醒ID列表
      * @param status 新状态
      * @param sentTime 发送时间
@@ -197,38 +220,102 @@ public interface ReminderRecordMapper {
                           @Param("updateTime") Date updateTime);
 
     /**
-     * 删除过期提醒记录
-     * @param expiredBefore 过期时间之前
-     * @return 删除行数
-     */
-    int deleteExpiredReminders(@Param("expiredBefore") Date expiredBefore);
-
-    /**
-     * 根据状态统计提醒记录数量
+     * 根据状态统计提醒记录数量（跨所有分片）
      * @param status 状态
      * @return 记录数量
      */
     long countByStatus(@Param("status") Integer status);
 
     /**
-     * 根据用户ID统计提醒记录数量
+     * 查询失败的提醒记录（用于重试）（跨所有分片）
+     * @param limit 限制数量
+     * @return 失败的提醒记录列表
+     */
+    List<ReminderRecord> selectFailedReminders(@Param("limit") int limit);
+
+    // ==================== 核心业务方法 ====================
+    
+    /**
+     * 插入提醒记录（自动分片）
+     * @param record 提醒记录对象
+     * @return 影响行数
+     */
+    int insert(ReminderRecord record);
+
+    /**
+     * 根据ID查询提醒记录（自动查找分片）
+     * @param id 记录ID
+     * @return 提醒记录对象
+     */
+    ReminderRecord selectById(@Param("id") String id);
+
+    /**
+     * 根据任务ID查询提醒记录（自动查找分片）
+     * @param taskId 任务ID
+     * @return 提醒记录列表
+     */
+    List<ReminderRecord> selectByTaskId(@Param("taskId") String taskId);
+
+    /**
+     * 取消任务相关的提醒
+     * @param taskId 任务ID
+     * @param status 取消状态
+     * @param updateTime 更新时间
+     * @return 影响行数
+     */
+    int cancelTaskReminders(@Param("taskId") String taskId, 
+                           @Param("status") Integer status, 
+                           @Param("updateTime") Date updateTime);
+
+    /**
+     * 更新提醒状态
+     * @param id 记录ID
+     * @param status 新状态
+     * @param sentTime 发送时间
+     * @param updateTime 更新时间
+     * @return 影响行数
+     */
+    int updateStatus(@Param("id") String id, 
+                    @Param("status") Integer status, 
+                    @Param("sentTime") Date sentTime, 
+                    @Param("updateTime") Date updateTime);
+
+    /**
+     * 删除过期的提醒记录（跨所有分片）
+     * @param expiredBefore 过期时间之前
+     * @return 删除行数
+     */
+    int deleteExpiredReminders(@Param("expiredBefore") Date expiredBefore);
+
+    /**
+     * 根据用户ID统计提醒记录数量（自动查找分片）
      * @param userId 用户ID
      * @return 记录数量
      */
     long countByUserId(@Param("userId") String userId);
 
     /**
-     * 查询失败的提醒记录（用于重试）
-     * @param limit 限制数量
-     * @return 失败的提醒记录列表
-     */
-    List<ReminderRecord> selectFailedReminders(@Param("limit") int limit);
-
-    /**
-     * 更新失败提醒的失败时间
-     * @param id 提醒记录ID
-     * @param updateTime 更新时间
+     * 更新失败时间
+     * @param id 记录ID
+     * @param failedTime 失败时间
      * @return 影响行数
      */
-    int updateFailedTime(@Param("id") String id, @Param("updateTime") Date updateTime);
+    int updateFailedTime(@Param("id") String id, @Param("failedTime") Date failedTime);
+
+    /**
+     * 根据用户ID和状态统计记录数量（自动查找分片）
+     * @param userId 用户ID
+     * @param status 状态
+     * @return 记录数量
+     */
+    long countByUserIdAndStatus(@Param("userId") String userId, @Param("status") Integer status);
+
+    /**
+     * 根据任务ID和提醒类型查询记录（自动查找分片）
+     * @param taskId 任务ID
+     * @param reminderType 提醒类型
+     * @return 提醒记录
+     */
+    ReminderRecord selectByTaskIdAndType(@Param("taskId") String taskId, 
+                                        @Param("reminderType") Integer reminderType);
 } 

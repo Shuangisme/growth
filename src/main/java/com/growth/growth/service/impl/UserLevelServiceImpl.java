@@ -45,7 +45,8 @@ public class UserLevelServiceImpl implements UserLevelService {
         
         if (userLevel == null) {
             // 缓存未命中，从数据库查询
-            userLevel = userLevelMapper.selectByUserId(userId);
+            String tableName = "user_level_" + Math.abs(userId.hashCode() % 16);
+            userLevel = userLevelMapper.selectByUserIdFromShard(tableName, userId);
             if (userLevel != null) {
                 // 更新缓存
                 redisTemplate.opsForValue().set(cacheKey, userLevel, CACHE_EXPIRE_HOURS, TimeUnit.HOURS);
@@ -94,7 +95,8 @@ public class UserLevelServiceImpl implements UserLevelService {
                 userLevel.setLastUpdateTime(new Date());
             }
             
-            int result = userLevelMapper.updateByUserId(userLevel);
+            String tableName = "user_level_" + Math.abs(userLevel.getUserId().hashCode() % 16);
+            int result = userLevelMapper.updateByUserIdInShard(tableName, userLevel);
             
             if (result > 0) {
                 // 刷新缓存
@@ -238,7 +240,8 @@ public class UserLevelServiceImpl implements UserLevelService {
                     userId, currentUserLevel.getCurrentLevel(), newLevel, totalPoints);
             }
             
-            userLevelMapper.updateByUserId(updateUserLevel);
+            String tableName = "user_level_" + Math.abs(userId.hashCode() % 16);
+            userLevelMapper.updateByUserIdInShard(tableName, updateUserLevel);
             
             // 刷新缓存
             refreshUserLevelCache(userId);
@@ -270,7 +273,8 @@ public class UserLevelServiceImpl implements UserLevelService {
             userLevel.setLevelAchieveTime(new Date());
             userLevel.setCreateTime(new Date());
             
-            userLevelMapper.insert(userLevel);
+            String tableName = "user_level_" + Math.abs(userId.hashCode() % 16);
+            userLevelMapper.insertInShard(tableName, userLevel);
             
             log.info("创建用户等级记录: userId={}, level={}, totalPoints={}", 
                 userId, userLevel.getCurrentLevel(), totalPoints);
@@ -435,7 +439,8 @@ public class UserLevelServiceImpl implements UserLevelService {
             
             try {
                 // 检查用户是否已存在等级记录
-                UserLevel existingLevel = userLevelMapper.selectByUserId(userId);
+                String tableName = "user_level_" + Math.abs(userId.hashCode() % 16);
+                UserLevel existingLevel = userLevelMapper.selectByUserIdFromShard(tableName, userId);
                 if (existingLevel == null) {
                     createUserLevel(userId, totalPoints);
                 } else {
