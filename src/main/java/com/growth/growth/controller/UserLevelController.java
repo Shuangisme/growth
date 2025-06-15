@@ -39,7 +39,7 @@ public class UserLevelController {
                 Integer nextLevelPoints = userLevelService.getNextLevelPoints(userId);
                 Map<String, Object> additionalInfo = new HashMap<>();
                 additionalInfo.put("nextLevelPoints", nextLevelPoints);
-                additionalInfo.put("pointsToNext", nextLevelPoints != null ? 
+                additionalInfo.put("pointsToNext", (nextLevelPoints != null && userLevel.getTotalPoints() != null) ? 
                     nextLevelPoints - userLevel.getTotalPoints() : null);
                 result.put("additional", additionalInfo);
                 

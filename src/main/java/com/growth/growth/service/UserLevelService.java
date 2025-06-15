@@ -111,4 +111,27 @@ public interface UserLevelService {
      * @param userPointsList 用户积分列表
      */
     void batchInitUserLevels(List<Map<String, Object>> userPointsList);
+
+    /**
+     * 检查并更新用户等级
+     * @param userId 用户ID
+     * @param newGrowthValue 新成长值
+     * @return 是否发生升级
+     */
+    boolean checkAndUpdateUserLevel(String userId, Long newGrowthValue);
+
+    /**
+     * 获取用户总积分
+     * @param userId 用户ID
+     * @return 用户总积分
+     */
+    Long getUserTotalPoints(String userId);
+
+    /**
+     * 更新用户积分
+     * @param userId 用户ID
+     * @param totalPoints 总积分
+     * @return 是否更新成功
+     */
+    boolean updateUserPoints(String userId, Long totalPoints);
 } 

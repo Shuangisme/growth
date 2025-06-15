@@ -8,6 +8,7 @@
         <result column="task_id" property="taskId" />
         <result column="user_id" property="userId" />
         <result column="reminder_type" property="reminderType" />
+        <result column="reminder_channel" property="reminderChannel" />
         <result column="remind_time" property="remindTime" />
         <result column="status" property="status" />
         <result column="sent_time" property="sentTime" />
@@ -19,7 +20,7 @@
 
     <!-- 基础字段 -->
     <sql id="Base_Column_List">
-        id, task_id, user_id, reminder_type, remind_time, status, 
+        id, task_id, user_id, reminder_type, reminder_channel, remind_time, status, 
         sent_time, message_id, retry_count, create_time, update_time
     </sql>
 
@@ -28,11 +29,11 @@
     <!-- 向指定分片表插入提醒记录 -->
     <insert id="insertIntoShard">
         INSERT INTO ${tableName} (
-            id, task_id, user_id, reminder_type, remind_time, status,
+            id, task_id, user_id, reminder_type, reminder_channel, remind_time, status,
             sent_time, message_id, retry_count, create_time, update_time
         ) VALUES (
             #{record.id}, #{record.taskId}, #{record.userId}, #{record.reminderType}, 
-            #{record.remindTime}, #{record.status}, #{record.sentTime}, #{record.messageId}, 
+            #{record.reminderChannel}, #{record.remindTime}, #{record.status}, #{record.sentTime}, #{record.messageId}, 
             #{record.retryCount}, #{record.createTime}, #{record.updateTime}
         )
     </insert>
@@ -40,13 +41,13 @@
     <!-- 向指定分片表批量插入提醒记录 -->
     <insert id="batchInsertIntoShard">
         INSERT INTO ${tableName} (
-            id, task_id, user_id, reminder_type, remind_time, status,
+            id, task_id, user_id, reminder_type, reminder_channel, remind_time, status,
             sent_time, message_id, retry_count, create_time, update_time
         ) VALUES 
         <foreach collection="records" item="item" separator=",">
             (
                 #{item.id}, #{item.taskId}, #{item.userId}, #{item.reminderType}, 
-                #{item.remindTime}, #{item.status}, #{item.sentTime}, #{item.messageId}, 
+                #{item.reminderChannel}, #{item.remindTime}, #{item.status}, #{item.sentTime}, #{item.messageId}, 
                 #{item.retryCount}, #{item.createTime}, #{item.updateTime}
             )
         </foreach>

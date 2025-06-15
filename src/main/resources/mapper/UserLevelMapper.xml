@@ -62,6 +62,23 @@
         WHERE user_id = #{userId}
     </delete>
 
+    <!-- 从指定分片表查询最近更新的用户等级记录 -->
+    <select id="selectRecentlyUpdatedFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        WHERE update_time >= #{sinceTime}
+        ORDER BY update_time DESC
+    </select>
+
+    <!-- 从指定分片表查询所有用户等级记录 -->
+    <select id="selectAllFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        ORDER BY create_time DESC
+    </select>
+
     <!-- ==================== 跨分片操作SQL（需要在Service层实现） ====================  -->
     
     <!-- 批量根据用户ID查询用户等级 - 需要在Service层根据userId路由到对应分片 -->

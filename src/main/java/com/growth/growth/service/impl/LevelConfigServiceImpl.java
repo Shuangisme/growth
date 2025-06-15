@@ -32,6 +32,9 @@ public class LevelConfigServiceImpl implements LevelConfigService {
     @Autowired
     private RedisTemplate<String, Object> redisTemplate;
 
+    @Autowired
+    private CacheService cacheService;
+
     private static final String CACHE_KEY_PREFIX = "growth:level_config:";
     private static final String CACHE_KEY_ALL = "growth:level_config:all";
     private static final long CACHE_EXPIRE_SECONDS = 3600; // 缓存1小时
@@ -43,14 +46,14 @@ public class LevelConfigServiceImpl implements LevelConfigService {
         }
 
         String cacheKey = CACHE_KEY_PREFIX + "id:" + id;
-        LevelConfig cached = (LevelConfig) redisTemplate.opsForValue().get(cacheKey);
+        LevelConfig cached = (LevelConfig) cacheService.getConfigFromCache(cacheKey);
         if (cached != null) {
             return cached;
         }
 
         LevelConfig config = levelConfigMapper.selectById(id);
         if (config != null) {
-            redisTemplate.opsForValue().set(cacheKey, config, CACHE_EXPIRE_SECONDS, TimeUnit.SECONDS);
+            cacheService.setConfigToCache(cacheKey, config);
         }
         return config;
     }
@@ -62,14 +65,14 @@ public class LevelConfigServiceImpl implements LevelConfigService {
         }
 
         String cacheKey = CACHE_KEY_PREFIX + "level:" + level;
-        LevelConfig cached = (LevelConfig) redisTemplate.opsForValue().get(cacheKey);
+        LevelConfig cached = (LevelConfig) cacheService.getConfigFromCache(cacheKey);
         if (cached != null) {
             return cached;
         }
 
         LevelConfig config = levelConfigMapper.selectByLevel(level);
         if (config != null) {
-            redisTemplate.opsForValue().set(cacheKey, config, CACHE_EXPIRE_SECONDS, TimeUnit.SECONDS);
+            cacheService.setConfigToCache(cacheKey, config);
         }
         return config;
     }

@@ -533,7 +533,7 @@ public class GrowthValueMonitorServiceImpl implements GrowthValueMonitorService 
     }
 
     /**
-     * 触发升级奖励（注释掉，由其他服务处理）
+     * 触发升级奖励
      */
 
     private void triggerUpgradeRewards(String userId, Integer fromLevel, Integer toLevel, Date upgradeTime) {

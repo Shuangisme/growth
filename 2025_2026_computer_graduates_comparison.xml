@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2024-12-19T06:00:00.000Z" agent="5.0" version="22.1.11" etag="test" type="device">
+  <diagram name="2025vs2026年中国计算机专业毕业生学历分布对比" id="graduates-comparison-2025-2026">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        
+        <!-- 标题 -->
+        <mxCell id="title" value="2025年 vs 2026年中国计算机相关专业毕业生学历分布对比" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=24;fontStyle=1;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="350" y="30" width="700" height="40" as="geometry"/>
+        </mxCell>
+        
+        <!-- Y轴标签 -->
+        <mxCell id="y-axis-label" value="毕业生数量(万人)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=14;fontStyle=1;fontColor=#2c3e50;rotation=-90;" vertex="1" parent="1">
+          <mxGeometry x="20" y="300" width="40" height="200" as="geometry"/>
+        </mxCell>
+        
+        <!-- X轴线 -->
+        <mxCell id="x-axis" value="" style="endArrow=none;html=1;strokeColor=#34495e;strokeWidth=3;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="100" y="700" as="sourcePoint"/>
+            <mxPoint x="1200" y="700" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        
+        <!-- Y轴线 -->
+        <mxCell id="y-axis" value="" style="endArrow=none;html=1;strokeColor=#34495e;strokeWidth=3;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="100" y="700" as="sourcePoint"/>
+            <mxPoint x="100" y="150" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        
+        <!-- Y轴刻度和数值 -->
+        <mxCell id="y-scale-0" value="0" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="70" y="690" width="20" height="20" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="y-scale-100" value="100" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="60" y="590" width="30" height="20" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="y-scale-200" value="200" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="60" y="490" width="30" height="20" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="y-scale-300" value="300" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="60" y="390" width="30" height="20" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="y-scale-400" value="400" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="60" y="290" width="30" height="20" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="y-scale-500" value="500" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="60" y="190" width="30" height="20" as="geometry"/>
+        </mxCell>
+        
+        <!-- 本科生柱状图 -->
+        <!-- 2025年本科生 -->
+        <mxCell id="bachelor-2025" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#85c1e9;strokeColor=#3498db;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="150" y="270" width="80" height="430" as="geometry"/>
+        </mxCell>
+        
+        <!-- 2026年本科生 -->
+        <mxCell id="bachelor-2026" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#2980b9;strokeColor=#1f5582;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="250" y="245" width="80" height="455" as="geometry"/>
+        </mxCell>
+        
+        <!-- 本科生数值标签 -->
+        <mxCell id="bachelor-2025-label" value="2025年&lt;br&gt;420万人" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontStyle=1;fontColor=#3498db;" vertex="1" parent="1">
+          <mxGeometry x="150" y="220" width="80" height="40" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="bachelor-2026-label" value="2026年&lt;br&gt;455万人" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontStyle=1;fontColor=#1f5582;" vertex="1" parent="1">
+          <mxGeometry x="250" y="190" width="80" height="40" as="geometry"/>
+        </mxCell>
+        
+        <!-- 硕士生柱状图 -->
+        <!-- 2025年硕士生 -->
+        <mxCell id="master-2025" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f1948a;strokeColor=#e74c3c;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="450" y="550" width="80" height="150" as="geometry"/>
+        </mxCell>
+        
+        <!-- 2026年硕士生 -->
+        <mxCell id="master-2026" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#c0392b;strokeColor=#a93226;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="550" y="538" width="80" height="162" as="geometry"/>
+        </mxCell>
+        
+        <!-- 硕士生数值标签 -->
+        <mxCell id="master-2025-label" value="2025年&lt;br&gt;150万人" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontStyle=1;fontColor=#e74c3c;" vertex="1" parent="1">
+          <mxGeometry x="450" y="500" width="80" height="40" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="master-2026-label" value="2026年&lt;br&gt;162万人" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontStyle=1;fontColor=#a93226;" vertex="1" parent="1">
+          <mxGeometry x="550" y="480" width="80" height="40" as="geometry"/>
+        </mxCell>
+        
+        <!-- 博士生柱状图 -->
+        <!-- 2025年博士生 -->
+        <mxCell id="phd-2025" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8c471;strokeColor=#f39c12;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="750" y="670" width="80" height="30" as="geometry"/>
+        </mxCell>
+        
+        <!-- 2026年博士生 -->
+        <mxCell id="phd-2026" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e67e22;strokeColor=#d35400;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="850" y="667" width="80" height="33" as="geometry"/>
+        </mxCell>
+        
+        <!-- 博士生数值标签 -->
+        <mxCell id="phd-2025-label" value="2025年&lt;br&gt;30万人" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontStyle=1;fontColor=#f39c12;" vertex="1" parent="1">
+          <mxGeometry x="750" y="620" width="80" height="40" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="phd-2026-label" value="2026年&lt;br&gt;33万人" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontStyle=1;fontColor=#d35400;" vertex="1" parent="1">
+          <mxGeometry x="850" y="600" width="80" height="40" as="geometry"/>
+        </mxCell>
+        
+        <!-- X轴类别标签 -->
+        <mxCell id="bachelor-category" value="本科生" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="170" y="720" width="140" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="master-category" value="硕士生" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="470" y="720" width="140" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="phd-category" value="博士生" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="770" y="720" width="140" height="30" as="geometry"/>
+        </mxCell>
+        
+        <!-- 增长率指示器 -->
+        <mxCell id="bachelor-growth" value="+8.3%" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#27ae60;strokeColor=#1e8449;fontSize=12;fontStyle=1;fontColor=white;align=center;" vertex="1" parent="1">
+          <mxGeometry x="340" y="250" width="50" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="master-growth" value="+8.0%" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#27ae60;strokeColor=#1e8449;fontSize=12;fontStyle=1;fontColor=white;align=center;" vertex="1" parent="1">
+          <mxGeometry x="640" y="550" width="50" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="phd-growth" value="+10.0%" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#27ae60;strokeColor=#1e8449;fontSize=12;fontStyle=1;fontColor=white;align=center;" vertex="1" parent="1">
+          <mxGeometry x="940" y="670" width="50" height="25" as="geometry"/>
+        </mxCell>
+        
+        <!-- 专业细分对比表 -->
+        <mxCell id="specialty-title" value="主要本科专业方向增长对比" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=18;fontStyle=1;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="150" width="300" height="30" as="geometry"/>
+        </mxCell>
+        
+        <!-- 计算机科学与技术 -->
+        <mxCell id="cs-2025-bar" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#85c1e9;strokeColor=#3498db;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="200" width="120" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="cs-2026-bar" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#2980b9;strokeColor=#1f5582;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="230" width="130" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="cs-label" value="计算机科学与技术" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="205" width="120" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="cs-data" value="2025: 126万&lt;br&gt;2026: 137万" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=10;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="205" width="80" height="30" as="geometry"/>
+        </mxCell>
+        
+        <!-- 软件工程 -->
+        <mxCell id="se-2025-bar" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#85c1e9;strokeColor=#3498db;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="270" width="100" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="se-2026-bar" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#2980b9;strokeColor=#1f5582;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="300" width="108" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="se-label" value="软件工程" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="275" width="80" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="se-data" value="2025: 105万&lt;br&gt;2026: 114万" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=10;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="275" width="80" height="30" as="geometry"/>
+        </mxCell>
+        
+        <!-- 数据科学与大数据 -->
+        <mxCell id="ds-2025-bar" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#85c1e9;strokeColor=#3498db;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="340" width="75" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="ds-2026-bar" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#2980b9;strokeColor=#1f5582;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="370" width="86" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="ds-label" value="数据科学与大数据" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="345" width="120" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="ds-data" value="2025: 79万&lt;br&gt;2026: 91万" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=10;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="345" width="80" height="30" as="geometry"/>
+        </mxCell>
+        
+        <!-- 人工智能 -->
+        <mxCell id="ai-2025-bar" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#85c1e9;strokeColor=#3498db;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="410" width="58" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="ai-2026-bar" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#2980b9;strokeColor=#1f5582;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="440" width="65" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="ai-label" value="人工智能" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="415" width="80" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="ai-data" value="2025: 61万&lt;br&gt;2026: 68万" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=10;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="415" width="80" height="30" as="geometry"/>
+        </mxCell>
+        
+        <!-- 信息安全 -->
+        <mxCell id="security-2025-bar" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#85c1e9;strokeColor=#3498db;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="480" width="40" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="security-2026-bar" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#2980b9;strokeColor=#1f5582;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="510" width="43" height="25" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="security-label" value="信息安全" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="485" width="80" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="security-data" value="2025: 42万&lt;br&gt;2026: 46万" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=10;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="485" width="80" height="30" as="geometry"/>
+        </mxCell>
+        
+        <!-- 图例 -->
+        <mxCell id="legend-title" value="图例" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="580" width="100" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="legend-2025" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#85c1e9;strokeColor=#3498db;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="620" width="30" height="20" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="legend-2025-text" value="2025年数据" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="615" width="80" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="legend-2026" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#2980b9;strokeColor=#1f5582;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="650" width="30" height="20" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="legend-2026-text" value="2026年数据" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=12;fontColor=#2c3e50;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="645" width="80" height="30" as="geometry"/>
+        </mxCell>
+        
+        <!-- 总结数据框 -->
+        <mxCell id="summary-box" value="总体增长趋势&lt;br&gt;&lt;br&gt;2025年总计：600万人&lt;br&gt;2026年总计：650万人&lt;br&gt;&lt;br&gt;整体增长率：8.3%&lt;br&gt;其中博士增长最快：10%" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5f4e6;strokeColor=#27ae60;fontSize=14;fontStyle=1;align=center;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="580" width="200" height="140" as="geometry"/>
+        </mxCell>
+        
+        <!-- 数据来源 -->
+        <mxCell id="data-source" value="数据来源：基于教育部统计数据和趋势预测分析 | 制作时间：2024年12月" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=10;fontColor=#7f8c8d;" vertex="1" parent="1">
+          <mxGeometry x="400" y="850" width="600" height="20" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile> 

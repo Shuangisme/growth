@@ -133,14 +133,6 @@ public interface UserLevelMapper {
      */
     long countAllUsers();
 
-    /**
-     * 根据分片表名插入用户等级
-     * @param tableName 分片表名
-     * @param userLevel 用户等级对象
-     * @return 影响行数
-     */
-    int insertInShard(@Param("tableName") String tableName, @Param("userLevel") UserLevel userLevel);
-
     // ==================== 核心业务方法 ====================
     
     /**
@@ -149,4 +141,20 @@ public interface UserLevelMapper {
      * @return 影响行数
      */
     int insert(UserLevel userLevel);
+
+    /**
+     * 从指定分片表查询最近更新的用户等级记录
+     * @param tableName 分片表名
+     * @param sinceTime 开始时间
+     * @return 最近更新的用户等级列表
+     */
+    List<UserLevel> selectRecentlyUpdatedFromShard(@Param("tableName") String tableName, 
+                                                  @Param("sinceTime") java.util.Date sinceTime);
+
+    /**
+     * 从指定分片表查询所有用户等级记录
+     * @param tableName 分片表名
+     * @return 所有用户等级列表
+     */
+    List<UserLevel> selectAllFromShard(@Param("tableName") String tableName);
 } 

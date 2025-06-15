@@ -159,8 +159,7 @@ public class MessageSendServiceImpl implements MessageSendService {
             messageData.put("createTimestamp", System.currentTimeMillis());
             messageData.put("messageId", UuidUtil.generateId());
 
-            Message message = new Message(
-                "GROWTH_GIFT_REMINDER_TOPIC",  // 与ChainedReminderConsumer监听的Topic一致
+            Message message = new Message(GrowthMQConfig.Topics.REMINDER_SCHEDULE,  // 与ChainedReminderConsumer监听的Topic一致
                 "CHAINED_REMINDER",
                 JSON.toJSONString(messageData).getBytes(StandardCharsets.UTF_8)
             );

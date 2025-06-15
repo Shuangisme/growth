@@ -364,14 +364,17 @@ public class ReminderServiceImpl implements ReminderService {
             record.setReminderType(type.getCode());
             record.setReminderChannel(channel.getCode());
             record.setReminderStatus(ReminderRecord.ReminderStatus.PENDING.getCode());
-            record.setReminderTime(reminderTime);
+            record.setRemindTime(reminderTime);
             record.setCreateTime(currentTime);
             record.setUpdateTime(currentTime);
 
-            int result = reminderRecordMapper.insert(record);
+            // 使用分表插入
+            String tableName = calculateReminderTableName(userId);
+            int result = reminderRecordMapper.insertIntoShard(tableName, record);
+            
             if (result > 0) {
-                log.debug("创建提醒记录成功，提醒ID: {}, 任务ID: {}, 类型: {}", 
-                        reminderId, taskId, type.name());
+                log.debug("创建提醒记录成功，提醒ID: {}, 任务ID: {}, 类型: {}, 分表: {}", 
+                        reminderId, taskId, type.name(), tableName);
                 return reminderId;
             }
         } catch (Exception e) {
@@ -379,6 +382,20 @@ public class ReminderServiceImpl implements ReminderService {
         }
 
         return null;
+    }
+
+    /**
+     * 计算提醒记录分表名
+     * @param userId 用户ID
+     * @return 分表名
+     */
+    private String calculateReminderTableName(String userId) {
+        if (userId == null) {
+            return "reminder_record_0";
+        }
+        // 根据用户ID哈希值取模分片（16个分片）
+        int shardIndex = Math.abs(userId.hashCode() % 16);
+        return "reminder_record_" + shardIndex;
     }
 
     /**

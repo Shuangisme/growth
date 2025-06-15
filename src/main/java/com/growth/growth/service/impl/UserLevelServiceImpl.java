@@ -33,23 +33,26 @@ public class UserLevelServiceImpl implements UserLevelService {
     @Autowired
     private RedisTemplate<String, Object> redisTemplate;
 
+    @Autowired
+    private CacheService cacheService;
+
     private static final String USER_LEVEL_CACHE_PREFIX = "user:level:";
     private static final String LEVEL_CONFIG_CACHE_KEY = "level:config:all";
     private static final int CACHE_EXPIRE_HOURS = 2;
 
     @Override
     public UserLevel getUserLevel(String userId) {
-        // 先从缓存获取
+        // 使用多级缓存获取
         String cacheKey = USER_LEVEL_CACHE_PREFIX + userId;
-        UserLevel userLevel = (UserLevel) redisTemplate.opsForValue().get(cacheKey);
+        UserLevel userLevel = (UserLevel) cacheService.getUserLevelFromCache(cacheKey);
         
         if (userLevel == null) {
             // 缓存未命中，从数据库查询
             String tableName = "user_level_" + Math.abs(userId.hashCode() % 16);
             userLevel = userLevelMapper.selectByUserIdFromShard(tableName, userId);
             if (userLevel != null) {
-                // 更新缓存
-                redisTemplate.opsForValue().set(cacheKey, userLevel, CACHE_EXPIRE_HOURS, TimeUnit.HOURS);
+                // 更新多级缓存
+                cacheService.setUserLevelToCache(cacheKey, userLevel);
             }
         }
         
@@ -274,7 +277,7 @@ public class UserLevelServiceImpl implements UserLevelService {
             userLevel.setCreateTime(new Date());
             
             String tableName = "user_level_" + Math.abs(userId.hashCode() % 16);
-            userLevelMapper.insertInShard(tableName, userLevel);
+            userLevelMapper.insertIntoShard(tableName, userLevel);
             
             log.info("创建用户等级记录: userId={}, level={}, totalPoints={}", 
                 userId, userLevel.getCurrentLevel(), totalPoints);
@@ -380,9 +383,9 @@ public class UserLevelServiceImpl implements UserLevelService {
         result.put("canUpgrade", canUpgrade);
         result.put("fromLevel", currentLevelNum);
         result.put("toLevel", newLevelNum);
-        result.put("currentPoints", currentLevel != null ? currentLevel.getTotalPoints() : 0);
+        result.put("currentPoints", currentLevel != null ? currentLevel.getTotalPoints() : Integer.valueOf(0));
         result.put("newPoints", newPoints);
-        result.put("pointsChange", newPoints - (currentLevel != null ? currentLevel.getTotalPoints() : 0));
+        result.put("pointsChange", newPoints - (currentLevel != null ? currentLevel.getTotalPoints() : Integer.valueOf(0)));
         
         return result;
     }
@@ -453,6 +456,65 @@ public class UserLevelServiceImpl implements UserLevelService {
         }
         
         log.info("批量初始化用户等级完成");
+    }
+
+    @Override
+    public boolean checkAndUpdateUserLevel(String userId, Long newGrowthValue) {
+        try {
+            log.info("检查用户等级变更: userId={}, newGrowthValue={}", userId, newGrowthValue);
+            
+            // 获取当前用户等级
+            UserLevel currentUserLevel = getUserLevel(userId);
+            
+            // 计算新等级
+            Map<String, Object> newLevelInfo = calculateUserLevel(newGrowthValue.intValue());
+            Integer newLevel = (Integer) newLevelInfo.get("currentLevel");
+            
+            if (currentUserLevel == null) {
+                // 用户首次创建等级记录
+                createUserLevel(userId, newGrowthValue.intValue());
+                return newLevel > 1; // 如果首次就达到2级以上，算作升级
+            }
+            
+            boolean upgraded = newLevel > currentUserLevel.getCurrentLevel();
+            
+            if (upgraded) {
+                // 发生升级，更新用户等级
+                updateUserLevel(userId, newGrowthValue.intValue());
+                log.info("用户升级成功: userId={}, 从等级{}升级到等级{}", 
+                    userId, currentUserLevel.getCurrentLevel(), newLevel);
+            }
+            
+            return upgraded;
+            
+        } catch (Exception e) {
+            log.error("检查用户等级变更失败: userId={}, newGrowthValue={}", userId, newGrowthValue, e);
+            return false;
+        }
+    }
+
+    @Override
+    public Long getUserTotalPoints(String userId) {
+        try {
+            UserLevel userLevel = getUserLevel(userId);
+            if (userLevel != null && userLevel.getTotalPoints() != null) {
+                return userLevel.getTotalPoints().longValue();
+            }
+            return 0L;
+        } catch (Exception e) {
+            log.error("获取用户总积分失败: userId={}", userId, e);
+            return 0L;
+        }
+    }
+
+    @Override
+    public boolean updateUserPoints(String userId, Long totalPoints) {
+        try {
+            return updateUserLevel(userId, totalPoints.intValue());
+        } catch (Exception e) {
+            log.error("更新用户积分失败: userId={}, totalPoints={}", userId, totalPoints, e);
+            return false;
+        }
     }
 
     /**

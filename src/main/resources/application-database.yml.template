@@ -1,0 +1,412 @@
+# ========================================
+# point_growth 数据库配置模板
+# 请复制此文件为 application.yml 并修改相应配置
+# @author JavaKing   VX： king_987_122
+# ========================================
+
+spring:
+  datasource:
+    # point_growth 数据库连接配置
+    url: jdbc:mysql://localhost:3306/point_growth?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai&allowMultiQueries=true
+    username: root
+    password: your_mysql_password_here
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    
+    # 连接池配置（HikariCP）
+    hikari:
+      pool-name: GrowthHikariCP
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      connection-test-query: SELECT 1
+      leak-detection-threshold: 60000
+
+  # Redis配置（缓存和分布式锁）
+  redis:
+    host: localhost
+    port: 6379
+    password: your_redis_password_here
+    database: 0
+    timeout: 6000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+        max-wait: -1ms
+
+# MyBatis配置
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.growth.growth.model.po
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: true
+    lazy-loading-enabled: true
+    multiple-result-sets-enabled: true
+    use-column-label: true
+    use-generated-keys: false
+    auto-mapping-behavior: partial
+    auto-mapping-unknown-column-behavior: warning
+    default-executor-type: reuse
+    default-statement-timeout: 25
+    default-fetch-size: 100
+    safe-row-bounds-enabled: false
+    safe-result-handler-enabled: true
+    map-underscore-to-camel-case: true
+    local-cache-scope: session
+    jdbc-type-for-null: other
+    lazy-load-trigger-methods: equals,clone,hashCode,toString
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+# 分片配置
+growth:
+  # 分片数量（必须与数据库表数量一致）
+  shard-count: 16
+  
+  # 成长礼过期天数
+  gift-expire-days: 30
+  
+  # 每日积分上限
+  daily-points-limit: 2000
+  
+  # 提醒配置
+  reminder:
+    # 提醒时间点（升级后第N天）
+    remind-days: [0, 3, 7, 15, 25]
+    # 重试次数
+    max-retry: 3
+    # 重试间隔（分钟）
+    retry-interval: 30
+
+# RocketMQ配置（消息队列）
+rocketmq:
+  name-server: localhost:9876
+  producer:
+    group: growth_producer_group
+    send-message-timeout: 3000
+    retry-times-when-send-failed: 2
+    retry-times-when-send-async-failed: 2
+    max-message-size: 4194304
+    compress-message-body-threshold: 4096
+    retry-another-broker-when-not-store-ok: false
+  consumer:
+    group: growth_consumer_group
+    consume-thread-min: 5
+    consume-thread-max: 32
+    consume-message-batch-max-size: 1
+
+# 日志配置
+logging:
+  level:
+    com.growth.growth.mapper: DEBUG
+    com.growth.growth.service: INFO
+    com.growth.growth.controller: INFO
+    org.springframework.transaction: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/growth.log
+    max-size: 100MB
+    max-history: 30
+
+# 监控配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# 系统配置
+server:
+  port: 8080
+  servlet:
+    context-path: /growth
+  tomcat:
+    max-threads: 200
+    min-spare-threads: 10
+    connection-timeout: 20000 
+# point_growth 数据库配置模板
+# 请复制此文件为 application.yml 并修改相应配置
+# @author JavaKing   VX： king_987_122
+# ========================================
+
+spring:
+  datasource:
+    # point_growth 数据库连接配置
+    url: jdbc:mysql://localhost:3306/point_growth?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai&allowMultiQueries=true
+    username: root
+    password: your_mysql_password_here
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    
+    # 连接池配置（HikariCP）
+    hikari:
+      pool-name: GrowthHikariCP
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      connection-test-query: SELECT 1
+      leak-detection-threshold: 60000
+
+  # Redis配置（缓存和分布式锁）
+  redis:
+    host: localhost
+    port: 6379
+    password: your_redis_password_here
+    database: 0
+    timeout: 6000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+        max-wait: -1ms
+
+# MyBatis配置
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.growth.growth.model.po
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: true
+    lazy-loading-enabled: true
+    multiple-result-sets-enabled: true
+    use-column-label: true
+    use-generated-keys: false
+    auto-mapping-behavior: partial
+    auto-mapping-unknown-column-behavior: warning
+    default-executor-type: reuse
+    default-statement-timeout: 25
+    default-fetch-size: 100
+    safe-row-bounds-enabled: false
+    safe-result-handler-enabled: true
+    map-underscore-to-camel-case: true
+    local-cache-scope: session
+    jdbc-type-for-null: other
+    lazy-load-trigger-methods: equals,clone,hashCode,toString
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+# 分片配置
+growth:
+  # 分片数量（必须与数据库表数量一致）
+  shard-count: 16
+  
+  # 成长礼过期天数
+  gift-expire-days: 30
+  
+  # 每日积分上限
+  daily-points-limit: 2000
+  
+  # 提醒配置
+  reminder:
+    # 提醒时间点（升级后第N天）
+    remind-days: [0, 3, 7, 15, 25]
+    # 重试次数
+    max-retry: 3
+    # 重试间隔（分钟）
+    retry-interval: 30
+
+# RocketMQ配置（消息队列）
+rocketmq:
+  name-server: localhost:9876
+  producer:
+    group: growth_producer_group
+    send-message-timeout: 3000
+    retry-times-when-send-failed: 2
+    retry-times-when-send-async-failed: 2
+    max-message-size: 4194304
+    compress-message-body-threshold: 4096
+    retry-another-broker-when-not-store-ok: false
+  consumer:
+    group: growth_consumer_group
+    consume-thread-min: 5
+    consume-thread-max: 32
+    consume-message-batch-max-size: 1
+
+# 日志配置
+logging:
+  level:
+    com.growth.growth.mapper: DEBUG
+    com.growth.growth.service: INFO
+    com.growth.growth.controller: INFO
+    org.springframework.transaction: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/growth.log
+    max-size: 100MB
+    max-history: 30
+
+# 监控配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# 系统配置
+server:
+  port: 8080
+  servlet:
+    context-path: /growth
+  tomcat:
+    max-threads: 200
+    min-spare-threads: 10
+    connection-timeout: 20000 
+# point_growth 数据库配置模板
+# 请复制此文件为 application.yml 并修改相应配置
+# @author JavaKing   VX： king_987_122
+# ========================================
+
+spring:
+  datasource:
+    # point_growth 数据库连接配置
+    url: jdbc:mysql://localhost:3306/point_growth?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai&allowMultiQueries=true
+    username: root
+    password: your_mysql_password_here
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    
+    # 连接池配置（HikariCP）
+    hikari:
+      pool-name: GrowthHikariCP
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      connection-test-query: SELECT 1
+      leak-detection-threshold: 60000
+
+  # Redis配置（缓存和分布式锁）
+  redis:
+    host: localhost
+    port: 6379
+    password: your_redis_password_here
+    database: 0
+    timeout: 6000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+        max-wait: -1ms
+
+# MyBatis配置
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.growth.growth.model.po
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: true
+    lazy-loading-enabled: true
+    multiple-result-sets-enabled: true
+    use-column-label: true
+    use-generated-keys: false
+    auto-mapping-behavior: partial
+    auto-mapping-unknown-column-behavior: warning
+    default-executor-type: reuse
+    default-statement-timeout: 25
+    default-fetch-size: 100
+    safe-row-bounds-enabled: false
+    safe-result-handler-enabled: true
+    map-underscore-to-camel-case: true
+    local-cache-scope: session
+    jdbc-type-for-null: other
+    lazy-load-trigger-methods: equals,clone,hashCode,toString
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+# 分片配置
+growth:
+  # 分片数量（必须与数据库表数量一致）
+  shard-count: 16
+  
+  # 成长礼过期天数
+  gift-expire-days: 30
+  
+  # 每日积分上限
+  daily-points-limit: 2000
+  
+  # 提醒配置
+  reminder:
+    # 提醒时间点（升级后第N天）
+    remind-days: [0, 3, 7, 15, 25]
+    # 重试次数
+    max-retry: 3
+    # 重试间隔（分钟）
+    retry-interval: 30
+
+# RocketMQ配置（消息队列）
+rocketmq:
+  name-server: localhost:9876
+  producer:
+    group: growth_producer_group
+    send-message-timeout: 3000
+    retry-times-when-send-failed: 2
+    retry-times-when-send-async-failed: 2
+    max-message-size: 4194304
+    compress-message-body-threshold: 4096
+    retry-another-broker-when-not-store-ok: false
+  consumer:
+    group: growth_consumer_group
+    consume-thread-min: 5
+    consume-thread-max: 32
+    consume-message-batch-max-size: 1
+
+# 日志配置
+logging:
+  level:
+    com.growth.growth.mapper: DEBUG
+    com.growth.growth.service: INFO
+    com.growth.growth.controller: INFO
+    org.springframework.transaction: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/growth.log
+    max-size: 100MB
+    max-history: 30
+
+# 监控配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# 系统配置
+server:
+  port: 8080
+  servlet:
+    context-path: /growth
+  tomcat:
+    max-threads: 200
+    min-spare-threads: 10
+    connection-timeout: 20000 
