@@ -230,4 +230,49 @@ public interface ReminderService {
      * @return 记录数量
      */
     long countRemindersByUserId(String userId);
+
+    /**
+     * 重新发送失败的提醒
+     * @param taskId 任务ID
+     * @return 重新发送的数量
+     */
+    int resendFailedReminders(String taskId);
+
+    /**
+     * 根据任务ID和提醒阶段标记提醒为已发送
+     * @param taskId 任务ID
+     * @param userId 用户ID
+     * @param reminderStage 提醒阶段
+     * @param sentTime 发送时间
+     * @return 是否更新成功
+     */
+    boolean markReminderAsSentByTaskAndStage(String taskId, String userId, Integer reminderStage, Date sentTime);
+
+    /**
+     * 根据任务ID和提醒阶段标记提醒为发送失败
+     * @param taskId 任务ID
+     * @param userId 用户ID
+     * @param reminderStage 提醒阶段
+     * @return 是否更新成功
+     */
+    boolean markReminderAsFailedByTaskAndStage(String taskId, String userId, Integer reminderStage);
+
+    /**
+     * 根据任务ID和提醒阶段取消提醒
+     * @param taskId 任务ID
+     * @param userId 用户ID
+     * @param reminderStage 提醒阶段
+     * @return 是否取消成功
+     */
+    boolean cancelReminderByTaskAndStage(String taskId, String userId, Integer reminderStage);
+
+    /**
+     * 根据任务ID、用户ID和提醒阶段查找提醒记录
+     * @param taskId 任务ID
+     * @param userId 用户ID
+     * @param reminderStage 提醒阶段
+     * @return 提醒记录，如果不存在则返回null
+     */
+    ReminderRecord findReminderByTaskAndStage(String taskId, String userId, Integer reminderStage);
+
 } 

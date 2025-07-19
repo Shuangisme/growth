@@ -41,8 +41,8 @@ public class ReminderServiceImpl implements ReminderService {
     public boolean sendImmediateReminder(String taskId, String userId) {
         // 此方法已废弃，请使用NotificationService.sendUpgradeNotification
         log.warn("sendImmediateReminder方法已废弃，请使用NotificationService.sendUpgradeNotification: taskId={}, userId={}", taskId, userId);
-        return false;
-    }
+            return false;
+        }
 
 
     /**
@@ -58,7 +58,7 @@ public class ReminderServiceImpl implements ReminderService {
     public boolean createNextChainedReminder(String taskId, String userId, Integer reminderStage, Integer giftLevel, Date expireTime) {
         if (!StringUtils.hasText(taskId) || !StringUtils.hasText(userId) || reminderStage == null) {
             log.warn("创建链式提醒参数无效，任务ID: {}, 用户ID: {}, 阶段: {}", taskId, userId, reminderStage);
-            return false;
+        return false;
         }
 
         try {
@@ -69,14 +69,14 @@ public class ReminderServiceImpl implements ReminderService {
                 log.info("提醒时间无效或已过期，跳过创建: taskId={}, stage={}, reminderTime={}", taskId, reminderStage, reminderTime);
                 return false;
             }
-
+            
             // 根据阶段确定提醒类型和渠道
             ReminderRecord.ReminderType reminderType = getReminderTypeByStage(reminderStage);
             ReminderRecord.ReminderChannel reminderChannel = getReminderChannelByStage(reminderStage);
             
             String reminderId = createReminderRecord(taskId, userId, reminderType, reminderChannel, reminderTime);
             
-            if (StringUtils.hasText(reminderId)) {
+                if (StringUtils.hasText(reminderId)) {
                 log.info("创建链式提醒成功: taskId={}, userId={}, stage={}, reminderTime={}", 
                     taskId, userId, reminderStage, reminderTime);
                 return true;
@@ -152,7 +152,7 @@ public class ReminderServiceImpl implements ReminderService {
     public int processPendingReminders() {
         // 此方法已废弃，提醒处理由定时任务统一管理
         log.warn("processPendingReminders方法已废弃，提醒处理由定时任务统一管理");
-        return 0;
+            return 0;
     }
 
     @Override
@@ -227,7 +227,7 @@ public class ReminderServiceImpl implements ReminderService {
             if (startTime == null || endTime == null) {
                 log.warn("查询提醒时间范围参数无效: startTime={}, endTime={}", startTime, endTime);
                 return new ArrayList<>();
-            }
+        }
 
             return reminderRecordMapper.selectByTimeRange(startTime, endTime);
 
@@ -530,7 +530,7 @@ public class ReminderServiceImpl implements ReminderService {
     public boolean sendReminderByChannel(ReminderRecord reminderRecord, Integer channel) {
         // 此方法已废弃，请使用NotificationService.sendNotificationByChannel
         log.warn("sendReminderByChannel方法已废弃，请使用NotificationService.sendNotificationByChannel");
-        return false;
+                return false;
     }
 
     @Override
@@ -597,17 +597,43 @@ public class ReminderServiceImpl implements ReminderService {
                 return false;
             }
             
+            // 先查询当前记录状态
+            ReminderRecord reminder = reminderRecordMapper.selectById(reminderId);
+            if (reminder == null) {
+                log.warn("提醒记录不存在: reminderId={}", reminderId);
+                return false;
+            }
+
+            // 检查当前状态是否允许更新为FAILED
+            Integer currentStatus = reminder.getStatus();
+            if (!ReminderRecord.ReminderStatus.PENDING.getCode().equals(currentStatus)) {
+                log.info("提醒记录状态不允许更新为失败: reminderId={}, currentStatus={}", reminderId, currentStatus);
+                return false;
+            }
+
             Date failedTime = new Date();
+            int currentRetryCount = reminder.getRetryCount() != null ? reminder.getRetryCount() : 0;
             
-            // 更新状态和失败时间
-            int result = reminderRecordMapper.updateStatus(reminderId, 
-                ReminderRecord.ReminderStatus.FAILED.getCode(), failedTime, failedTime);
+            // 使用乐观锁更新：WHERE条件包含当前status
+            ReminderRecord updateRecord = new ReminderRecord();
+            updateRecord.setId(reminderId);
+            updateRecord.setStatus(ReminderRecord.ReminderStatus.FAILED.getCode());
+            updateRecord.setReminderStatus(ReminderRecord.ReminderStatus.FAILED.getCode());
+            updateRecord.setRetryCount(currentRetryCount + 1);
+            updateRecord.setUpdateTime(failedTime);
+
+            // 调用带乐观锁的更新方法
+            String tableName = calculateReminderTableName(reminder.getUserId());
+            int result = reminderRecordMapper.updateByIdAndStatusInShard(
+                tableName, updateRecord, currentStatus);
             
             if (result > 0) {
-                log.debug("标记提醒为失败状态成功: reminderId={}", reminderId);
+                log.debug("标记提醒为失败状态成功: reminderId={}, oldStatus={}, retryCount={}", 
+                    reminderId, currentStatus, currentRetryCount + 1);
                 return true;
             } else {
-                log.warn("标记提醒为失败状态失败，可能记录不存在: reminderId={}", reminderId);
+                log.warn("标记提醒为失败状态失败（可能状态已变更）: reminderId={}, currentStatus={}", 
+                    reminderId, currentStatus);
                 return false;
             }
             
@@ -625,19 +651,44 @@ public class ReminderServiceImpl implements ReminderService {
                 return false;
             }
             
+            // 先查询当前记录状态
+            ReminderRecord reminder = reminderRecordMapper.selectById(reminderId);
+            if (reminder == null) {
+                log.warn("提醒记录不存在: reminderId={}", reminderId);
+                return false;
+            }
+
+            // 检查当前状态是否允许更新为SENT
+            Integer currentStatus = reminder.getStatus();
+            if (!ReminderRecord.ReminderStatus.PENDING.getCode().equals(currentStatus) && 
+                !ReminderRecord.ReminderStatus.FAILED.getCode().equals(currentStatus)) {
+                log.info("提醒记录状态不允许更新为已发送: reminderId={}, currentStatus={}", reminderId, currentStatus);
+                return false;
+            }
+            
             if (sentTime == null) {
                 sentTime = new Date();
             }
             
-            // 更新状态和发送时间
-            int result = reminderRecordMapper.updateStatus(reminderId, 
-                ReminderRecord.ReminderStatus.SENT.getCode(), sentTime, new Date());
+            // 使用乐观锁更新：WHERE条件包含当前status
+            ReminderRecord updateRecord = new ReminderRecord();
+            updateRecord.setId(reminderId);
+            updateRecord.setStatus(ReminderRecord.ReminderStatus.SENT.getCode());
+            updateRecord.setReminderStatus(ReminderRecord.ReminderStatus.SENT.getCode());
+            updateRecord.setSentTime(sentTime);
+            updateRecord.setUpdateTime(new Date());
+
+            // 调用带乐观锁的更新方法
+            String tableName = calculateReminderTableName(reminder.getUserId());
+            int result = reminderRecordMapper.updateByIdAndStatusInShard(
+                tableName, updateRecord, currentStatus);
             
             if (result > 0) {
-                log.debug("标记提醒为已发送状态成功: reminderId={}", reminderId);
+                log.debug("标记提醒为已发送状态成功: reminderId={}, oldStatus={}", reminderId, currentStatus);
                 return true;
             } else {
-                log.warn("标记提醒为已发送状态失败，可能记录不存在: reminderId={}", reminderId);
+                log.warn("标记提醒为已发送状态失败（可能状态已变更）: reminderId={}, currentStatus={}", 
+                    reminderId, currentStatus);
                 return false;
             }
             
@@ -651,7 +702,7 @@ public class ReminderServiceImpl implements ReminderService {
     public int batchSendReminders(List<String> reminderIds) {
         // 此方法已废弃，批量发送由定时任务处理
         log.warn("batchSendReminders方法已废弃，批量发送由定时任务处理");
-        return 0;
+                return 0;
     }
 
     @Override
@@ -713,7 +764,7 @@ public class ReminderServiceImpl implements ReminderService {
     public int processPendingReminders(int limit) {
         // 此方法已废弃，提醒处理由定时任务统一管理
         log.warn("processPendingReminders方法已废弃，提醒处理由定时任务统一管理");
-        return 0;
+                return 0;
     }
 
     /**
@@ -846,6 +897,257 @@ public class ReminderServiceImpl implements ReminderService {
             
         } catch (Exception e) {
             log.error("创建任务提醒异常: taskId={}, userId={}, reminderType={}", taskId, userId, reminderType, e);
+            return null;
+        }
+    }
+
+    @Override
+    public int resendFailedReminders(String taskId) {
+        try {
+            if (!StringUtils.hasText(taskId)) {
+                log.warn("重新发送失败提醒参数无效: taskId={}", taskId);
+                return 0;
+            }
+
+            // 查询失败的提醒记录
+            List<ReminderRecord> failedReminders = reminderRecordMapper.selectByTaskIdAndStatus(
+                taskId, ReminderRecord.ReminderStatus.FAILED.getCode());
+
+            if (CollectionUtils.isEmpty(failedReminders)) {
+                log.debug("任务没有失败的提醒记录: taskId={}", taskId);
+                return 0;
+            }
+
+            int resendCount = 0;
+            for (ReminderRecord reminder : failedReminders) {
+                try {
+                    boolean sent = sendReminder(reminder.getId());
+                    if (sent) {
+                        resendCount++;
+                    }
+                } catch (Exception e) {
+                    log.error("重新发送单个提醒失败: reminderId={}", reminder.getId(), e);
+                }
+            }
+
+            log.info("重新发送失败提醒完成: taskId={}, total={}, success={}", taskId, failedReminders.size(), resendCount);
+            return resendCount;
+
+        } catch (Exception e) {
+            log.error("重新发送失败提醒异常: taskId={}", taskId, e);
+            return 0;
+        }
+    }
+
+    @Override
+    public boolean markReminderAsSentByTaskAndStage(String taskId, String userId, Integer reminderStage, Date sentTime) {
+        try {
+            if (!StringUtils.hasText(taskId) || !StringUtils.hasText(userId) || reminderStage == null || sentTime == null) {
+                log.warn("根据任务和阶段标记提醒为已发送参数无效: taskId={}, userId={}, reminderStage={}, sentTime={}", 
+                    taskId, userId, reminderStage, sentTime);
+                return false;
+            }
+
+            // 查找对应的提醒记录
+            ReminderRecord reminder = findReminderByTaskAndStage(taskId, userId, reminderStage);
+            if (reminder == null) {
+                log.warn("未找到对应的提醒记录: taskId={}, userId={}, reminderStage={}", taskId, userId, reminderStage);
+                return false;
+            }
+
+            // 检查当前状态是否允许更新为SENT
+            Integer currentStatus = reminder.getStatus();
+            if (!ReminderRecord.ReminderStatus.PENDING.getCode().equals(currentStatus) && 
+                !ReminderRecord.ReminderStatus.FAILED.getCode().equals(currentStatus)) {
+                log.info("提醒记录状态不允许更新为已发送: taskId={}, userId={}, reminderStage={}, currentStatus={}", 
+                    taskId, userId, reminderStage, currentStatus);
+                return false;
+            }
+
+            // 使用乐观锁更新：WHERE条件包含当前status
+            ReminderRecord updateRecord = new ReminderRecord();
+            updateRecord.setId(reminder.getId());
+            updateRecord.setStatus(ReminderRecord.ReminderStatus.SENT.getCode());
+            updateRecord.setReminderStatus(ReminderRecord.ReminderStatus.SENT.getCode());
+            updateRecord.setSentTime(sentTime);
+            updateRecord.setUpdateTime(new Date());
+
+            // 调用带乐观锁的更新方法
+            String tableName = calculateReminderTableName(userId);
+            int updateResult = reminderRecordMapper.updateByIdAndStatusInShard(
+                tableName, updateRecord, currentStatus);
+
+            boolean success = updateResult > 0;
+
+            if (success) {
+                log.info("根据任务和阶段标记提醒为已发送成功: taskId={}, userId={}, reminderStage={}, reminderId={}, oldStatus={}", 
+                    taskId, userId, reminderStage, reminder.getId(), currentStatus);
+            } else {
+                log.warn("根据任务和阶段标记提醒为已发送失败（可能状态已变更）: taskId={}, userId={}, reminderStage={}, currentStatus={}", 
+                    taskId, userId, reminderStage, currentStatus);
+            }
+
+            return success;
+
+        } catch (Exception e) {
+            log.error("根据任务和阶段标记提醒为已发送异常: taskId={}, userId={}, reminderStage={}", 
+                taskId, userId, reminderStage, e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean markReminderAsFailedByTaskAndStage(String taskId, String userId, Integer reminderStage) {
+        try {
+            if (!StringUtils.hasText(taskId) || !StringUtils.hasText(userId) || reminderStage == null) {
+                log.warn("根据任务和阶段标记提醒为失败参数无效: taskId={}, userId={}, reminderStage={}", 
+                    taskId, userId, reminderStage);
+                return false;
+            }
+
+            // 查找对应的提醒记录
+            ReminderRecord reminder = findReminderByTaskAndStage(taskId, userId, reminderStage);
+            if (reminder == null) {
+                log.warn("未找到对应的提醒记录: taskId={}, userId={}, reminderStage={}", taskId, userId, reminderStage);
+                return false;
+            }
+
+            // 检查当前状态是否允许更新为FAILED
+            Integer currentStatus = reminder.getStatus();
+            if (!ReminderRecord.ReminderStatus.PENDING.getCode().equals(currentStatus)) {
+                log.info("提醒记录状态不允许更新为失败: taskId={}, userId={}, reminderStage={}, currentStatus={}", 
+                    taskId, userId, reminderStage, currentStatus);
+                return false;
+            }
+
+            // 增加重试次数
+            int currentRetryCount = reminder.getRetryCount() != null ? reminder.getRetryCount() : 0;
+            
+            // 使用乐观锁更新：WHERE条件包含当前status
+            ReminderRecord updateRecord = new ReminderRecord();
+            updateRecord.setId(reminder.getId());
+            updateRecord.setStatus(ReminderRecord.ReminderStatus.FAILED.getCode());
+            updateRecord.setReminderStatus(ReminderRecord.ReminderStatus.FAILED.getCode());
+            updateRecord.setRetryCount(currentRetryCount + 1);
+            updateRecord.setUpdateTime(new Date());
+
+            // 调用带乐观锁的更新方法
+            String tableName = calculateReminderTableName(userId);
+            int updateResult = reminderRecordMapper.updateByIdAndStatusInShard(
+                tableName, updateRecord, currentStatus);
+
+            boolean success = updateResult > 0;
+
+            if (success) {
+                log.info("根据任务和阶段标记提醒为失败成功: taskId={}, userId={}, reminderStage={}, retryCount={}, reminderId={}, oldStatus={}", 
+                    taskId, userId, reminderStage, currentRetryCount + 1, reminder.getId(), currentStatus);
+            } else {
+                log.warn("根据任务和阶段标记提醒为失败失败（可能状态已变更）: taskId={}, userId={}, reminderStage={}, currentStatus={}", 
+                    taskId, userId, reminderStage, currentStatus);
+            }
+
+            return success;
+
+        } catch (Exception e) {
+            log.error("根据任务和阶段标记提醒为失败异常: taskId={}, userId={}, reminderStage={}", 
+                taskId, userId, reminderStage, e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean cancelReminderByTaskAndStage(String taskId, String userId, Integer reminderStage) {
+        try {
+            if (!StringUtils.hasText(taskId) || !StringUtils.hasText(userId) || reminderStage == null) {
+                log.warn("根据任务和阶段取消提醒参数无效: taskId={}, userId={}, reminderStage={}", 
+                    taskId, userId, reminderStage);
+                return false;
+            }
+
+            // 查找对应的提醒记录
+            ReminderRecord reminder = findReminderByTaskAndStage(taskId, userId, reminderStage);
+            if (reminder == null) {
+                log.debug("未找到对应的提醒记录，可能已被取消: taskId={}, userId={}, reminderStage={}", 
+                    taskId, userId, reminderStage);
+                return true; // 不存在则认为已取消
+            }
+
+            // 检查当前状态是否允许取消
+            Integer currentStatus = reminder.getStatus();
+            if (ReminderRecord.ReminderStatus.CANCELLED.getCode().equals(currentStatus)) {
+                log.debug("提醒记录已是取消状态: taskId={}, userId={}, reminderStage={}, reminderId={}", 
+                    taskId, userId, reminderStage, reminder.getId());
+                return true; // 已经是取消状态，返回成功
+            }
+
+            if (ReminderRecord.ReminderStatus.SENT.getCode().equals(currentStatus)) {
+                log.info("提醒记录已发送，无法取消: taskId={}, userId={}, reminderStage={}, reminderId={}", 
+                    taskId, userId, reminderStage, reminder.getId());
+                return false; // 已发送的不能取消
+            }
+
+            // 使用乐观锁更新：WHERE条件包含当前status（PENDING或FAILED可以取消）
+            ReminderRecord updateRecord = new ReminderRecord();
+            updateRecord.setId(reminder.getId());
+            updateRecord.setStatus(ReminderRecord.ReminderStatus.CANCELLED.getCode());
+            updateRecord.setReminderStatus(ReminderRecord.ReminderStatus.CANCELLED.getCode());
+            updateRecord.setUpdateTime(new Date());
+
+            // 调用带乐观锁的更新方法
+            String tableName = calculateReminderTableName(userId);
+            int updateResult = reminderRecordMapper.updateByIdAndStatusInShard(
+                tableName, updateRecord, currentStatus);
+
+            boolean success = updateResult > 0;
+
+            if (success) {
+                log.info("根据任务和阶段取消提醒成功: taskId={}, userId={}, reminderStage={}, reminderId={}, oldStatus={}", 
+                    taskId, userId, reminderStage, reminder.getId(), currentStatus);
+            } else {
+                log.warn("根据任务和阶段取消提醒失败（可能状态已变更）: taskId={}, userId={}, reminderStage={}, currentStatus={}", 
+                    taskId, userId, reminderStage, currentStatus);
+            }
+
+            return success;
+
+        } catch (Exception e) {
+            log.error("根据任务和阶段取消提醒异常: taskId={}, userId={}, reminderStage={}", 
+                taskId, userId, reminderStage, e);
+            return false;
+        }
+    }
+
+    @Override
+    public ReminderRecord findReminderByTaskAndStage(String taskId, String userId, Integer reminderStage) {
+        try {
+            if (!StringUtils.hasText(taskId) || !StringUtils.hasText(userId) || reminderStage == null) {
+                log.warn("根据任务和阶段查找提醒记录参数无效: taskId={}, userId={}, reminderStage={}", 
+                    taskId, userId, reminderStage);
+                return null;
+            }
+
+            // 根据任务ID查找提醒记录
+            List<ReminderRecord> taskReminders = getTaskReminders(taskId);
+            if (CollectionUtils.isEmpty(taskReminders)) {
+                log.debug("任务没有提醒记录: taskId={}", taskId);
+                return null;
+            }
+
+            // 匹配用户ID和提醒阶段
+            for (ReminderRecord reminder : taskReminders) {
+                if (userId.equals(reminder.getUserId()) && reminderStage.equals(reminder.getReminderType())) {
+                    log.debug("找到匹配的提醒记录: taskId={}, userId={}, reminderStage={}, reminderId={}", 
+                        taskId, userId, reminderStage, reminder.getId());
+                    return reminder;
+                }
+            }
+
+            log.debug("未找到匹配的提醒记录: taskId={}, userId={}, reminderStage={}", taskId, userId, reminderStage);
+            return null;
+
+        } catch (Exception e) {
+            log.error("根据任务和阶段查找提醒记录异常: taskId={}, userId={}, reminderStage={}", 
+                taskId, userId, reminderStage, e);
             return null;
         }
     }

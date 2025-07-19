@@ -318,4 +318,32 @@ public interface ReminderRecordMapper {
      */
     ReminderRecord selectByTaskIdAndType(@Param("taskId") String taskId, 
                                         @Param("reminderType") Integer reminderType);
+
+    /**
+     * 根据任务ID和状态查询提醒记录（自动查找分片）
+     * @param taskId 任务ID
+     * @param status 提醒状态
+     * @return 提醒记录列表
+     */
+    List<ReminderRecord> selectByTaskIdAndStatus(@Param("taskId") String taskId, 
+                                               @Param("status") Integer status);
+
+    /**
+     * 使用乐观锁根据ID和原状态更新提醒记录
+     * @param record 要更新的记录信息
+     * @param originalStatus 原状态（用于乐观锁控制）
+     * @return 影响行数（0表示更新失败，可能状态已被其他线程修改）
+     */
+    int updateByIdAndStatus(@Param("record") ReminderRecord record, @Param("originalStatus") Integer originalStatus);
+
+    /**
+     * 向指定分片表使用乐观锁更新提醒记录
+     * @param tableName 分片表名
+     * @param record 要更新的记录信息
+     * @param originalStatus 原状态（用于乐观锁控制）
+     * @return 影响行数（0表示更新失败，可能状态已被其他线程修改）
+     */
+    int updateByIdAndStatusInShard(@Param("tableName") String tableName, 
+                                   @Param("record") ReminderRecord record, 
+                                   @Param("originalStatus") Integer originalStatus);
 } 

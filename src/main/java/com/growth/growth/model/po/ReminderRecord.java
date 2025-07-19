@@ -188,41 +188,6 @@ public class ReminderRecord {
     }
 
     /**
-     * 提醒状态枚举
-     */
-    public enum Status {
-        PENDING(0, "待发送"),
-        SENT(1, "已发送"),
-        FAILED(2, "发送失败"),
-        CANCELLED(3, "已取消");
-
-        private final Integer code;
-        private final String description;
-
-        Status(Integer code, String description) {
-            this.code = code;
-            this.description = description;
-        }
-
-        public Integer getCode() {
-            return code;
-        }
-
-        public String getDescription() {
-            return description;
-        }
-
-        public static Status fromCode(Integer code) {
-            for (Status status : Status.values()) {
-                if (status.code.equals(code)) {
-                    return status;
-                }
-            }
-            throw new IllegalArgumentException("无效的提醒状态码: " + code);
-        }
-    }
-
-    /**
      * 提醒状态枚举（向下兼容）
      */
     public enum ReminderStatus {

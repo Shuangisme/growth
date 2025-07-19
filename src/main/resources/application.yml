@@ -10,7 +10,7 @@ spring:
     
   # 数据源配置 - 连接到points-summary的同一数据库
   datasource:
-    url: jdbc:mysql://localhost:3306/meituan_points?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://localhost:3306/point_growth?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8&useSSL=false&allowPublicKeyRetrieval=true
     username: root
     password: 12345678
     driver-class-name: com.mysql.cj.jdbc.Driver

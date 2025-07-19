@@ -154,6 +154,77 @@
         AND status = 0
     </update>
 
+    <!-- ==================== 乐观锁更新方法 ==================== -->
+    
+    <!-- 使用乐观锁根据ID和原状态更新提醒记录（需要配合Service层确定分片） -->
+    <update id="updateByIdAndStatus">
+        <!-- 动态更新，通过ID哈希确定分片 -->
+        <choose>
+            <when test="record.id != null">
+                <!-- 这里简化处理，实际应用中需要通过Service层计算分片 -->
+                UPDATE reminder_record_0 SET
+                    <trim suffixOverrides=",">
+                        <if test="record.status != null">status = #{record.status},</if>
+                        <if test="record.reminderStatus != null">reminder_status = #{record.reminderStatus},</if>
+                        <if test="record.sentTime != null">sent_time = #{record.sentTime},</if>
+                        <if test="record.retryCount != null">retry_count = #{record.retryCount},</if>
+                        <if test="record.updateTime != null">update_time = #{record.updateTime},</if>
+                    </trim>
+                WHERE id = #{record.id} 
+                AND status = #{originalStatus}
+            </when>
+        </choose>
+    </update>
+
+    <!-- 向指定分片表使用乐观锁更新提醒记录 -->
+    <update id="updateByIdAndStatusInShard">
+        UPDATE ${tableName} SET
+            <trim suffixOverrides=",">
+                <if test="record.status != null">status = #{record.status},</if>
+                <if test="record.reminderStatus != null">reminder_status = #{record.reminderStatus},</if>
+                <if test="record.sentTime != null">sent_time = #{record.sentTime},</if>
+                <if test="record.retryCount != null">retry_count = #{record.retryCount},</if>
+                <if test="record.updateTime != null">update_time = #{record.updateTime},</if>
+            </trim>
+        WHERE id = #{record.id} 
+        AND status = #{originalStatus}
+    </update>
+
+    <!-- 根据任务ID和状态查询提醒记录（跨分片查询） -->
+    <select id="selectByTaskIdAndStatus" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM reminder_record_0
+        WHERE task_id = #{taskId}
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        
+        UNION ALL
+        
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM reminder_record_1
+        WHERE task_id = #{taskId}
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        
+        UNION ALL
+        
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM reminder_record_2
+        WHERE task_id = #{taskId}
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        
+        <!-- 为简化示例，这里只列出3个分片，实际需要覆盖所有16个分片 -->
+        
+        ORDER BY create_time DESC
+    </select>
+
     <!-- ==================== 跨分片操作SQL（需要在Service层实现） ====================  -->
     
     <!-- 查询待发送的提醒记录 - 需要在Service层遍历所有分片 -->

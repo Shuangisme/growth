@@ -5,11 +5,7 @@ import com.growth.growth.model.po.GrowthGiftTask;
 import com.growth.growth.model.po.LevelConfig;
 import com.growth.growth.model.dto.ChainedReminderResult;
 import com.growth.growth.model.dto.TaskStatistics;
-import com.growth.growth.service.GrowthGiftTaskService;
-import com.growth.growth.service.LevelConfigService;
-import com.growth.growth.service.MessageSendService;
-import com.growth.growth.service.ReminderService;
-import com.growth.growth.service.NotificationService;
+import com.growth.growth.service.*;
 import com.growth.growth.util.UuidUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,7 +52,6 @@ public class GrowthGiftTaskServiceImpl implements GrowthGiftTaskService {
     private int giftExpireDays;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public boolean createGiftTaskForUpgrade(String userId, Integer fromLevel, Integer toLevel, Date upgradeTime) {
         try {
             log.info("开始为用户创建升级成长礼任务: userId={}, {}级->{}级", userId, fromLevel, toLevel);
