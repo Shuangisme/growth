@@ -69,4 +69,27 @@ public interface ReminderScheduleService {
      * @return 发送的紧急提醒数量
      */
     int sendUrgentRemindersForExpiringTasks();
+
+    // ==================== 新增：分库处理方法 ====================
+    
+    /**
+     * 补偿指定数据库的丢失提醒消息
+     * @param dbIndex 数据库索引 (0-127)
+     * @return 补偿的消息数量
+     */
+    int compensateLostRemindersForDatabase(int dbIndex);
+
+    /**
+     * 为指定数据库发送紧急提醒
+     * @param dbIndex 数据库索引 (0-127)
+     * @return 发送的紧急提醒数量
+     */
+    int sendUrgentRemindersForDatabase(int dbIndex);
+
+    /**
+     * 统计指定数据库的过期提醒数量
+     * @param dbIndex 数据库索引 (0-127)
+     * @return 过期提醒数量
+     */
+    int countOverdueRemindersForDatabase(int dbIndex);
 } 

@@ -6,6 +6,7 @@ import com.growth.growth.model.po.LevelConfig;
 import com.growth.growth.model.po.UserLevel;
 import com.growth.growth.service.UserLevelService;
 import com.growth.growth.util.UuidUtil;
+import com.growth.growth.util.ShardingUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -48,7 +49,7 @@ public class UserLevelServiceImpl implements UserLevelService {
         
         if (userLevel == null) {
             // 缓存未命中，从数据库查询
-            String tableName = "user_level_" + Math.abs(userId.hashCode() % 16);
+            String tableName = ShardingUtil.getUserLevelTableName(userId);
             userLevel = userLevelMapper.selectByUserIdFromShard(tableName, userId);
             if (userLevel != null) {
                 // 更新多级缓存
@@ -103,11 +104,10 @@ public class UserLevelServiceImpl implements UserLevelService {
             
             // 检查version字段是否存在，乐观锁必需
             if (userLevel.getVersion() == null) {
-                log.warn("Version字段为空，可能存在并发问题: userId={}", userLevel.getUserId());
-                userLevel.setVersion(1); // 设置默认版本号
+                return false;
             }
             
-            String tableName = "user_level_" + Math.abs(userLevel.getUserId().hashCode() % 16);
+            String tableName = ShardingUtil.getUserLevelTableName(userLevel.getUserId());
             int result = userLevelMapper.updateByUserIdInShard(tableName, userLevel);
             
             if (result > 0) {
@@ -256,7 +256,7 @@ public class UserLevelServiceImpl implements UserLevelService {
                     userId, currentUserLevel.getCurrentLevel(), newLevel, totalPoints);
             }
             
-            String tableName = "user_level_" + Math.abs(userId.hashCode() % 16);
+            String tableName = ShardingUtil.getUserLevelTableName(userId);
             userLevelMapper.updateByUserIdInShard(tableName, updateUserLevel);
             
             // 刷新缓存
@@ -291,7 +291,7 @@ public class UserLevelServiceImpl implements UserLevelService {
             userLevel.setUpdateTime(new Date());
             userLevel.setVersion(1); // 初始化版本号
             
-            String tableName = "user_level_" + Math.abs(userId.hashCode() % 16);
+            String tableName = ShardingUtil.getUserLevelTableName(userId);
             userLevelMapper.insertIntoShard(tableName, userLevel);
             
             log.info("创建用户等级记录: userId={}, level={}, totalPoints={}", 
@@ -457,7 +457,7 @@ public class UserLevelServiceImpl implements UserLevelService {
             
             try {
                 // 检查用户是否已存在等级记录
-                String tableName = "user_level_" + Math.abs(userId.hashCode() % 16);
+                String tableName = ShardingUtil.getUserLevelTableName(userId);
                 UserLevel existingLevel = userLevelMapper.selectByUserIdFromShard(tableName, userId);
                 if (existingLevel == null) {
                     createUserLevel(userId, totalPoints);

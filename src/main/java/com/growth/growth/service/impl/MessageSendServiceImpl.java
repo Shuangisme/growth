@@ -188,8 +188,8 @@ public class MessageSendServiceImpl implements MessageSendService {
     }
 
     /**
-     * 根据延迟时间计算RocketMQ延迟级别
-     * 注意：RocketMQ只支持固定的18个延迟级别，这里做近似映射
+     *
+     * 注意：Mafka 实际可以最多支持30天，这里仅做参考
      */
     private int calculateDelayLevel(long delayTimeMs) {
         long delaySeconds = delayTimeMs / 1000;

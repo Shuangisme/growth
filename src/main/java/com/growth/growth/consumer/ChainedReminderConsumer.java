@@ -60,16 +60,16 @@ public class ChainedReminderConsumer implements RocketMQListener<ChainedReminder
                     taskId, reminderStage, userId, giftLevel);
                 return;
             }
-
+            
             // 1. 检查任务状态
             if (!shouldProcessReminder(taskId)) {
                 log.info("任务不需要处理提醒: taskId={}, reminderStage={}", taskId, reminderStage);
-                
+            
                 // 取消对应的提醒记录（任务已完成或过期）
                 cancelReminderRecord(taskId, userId, reminderStage);
                 return;
             }
-
+            
             // 2. 发送当前阶段的提醒通知并更新状态
             boolean reminderSent = sendCurrentStageReminder(taskId, reminderStage, userId, giftLevel);
             
@@ -78,13 +78,13 @@ public class ChainedReminderConsumer implements RocketMQListener<ChainedReminder
                 boolean nextStageSent = reminderScheduleService.sendNextStageReminder(taskId, userId, reminderStage, giftLevel);
                 log.info("处理链式提醒完成: taskId={}, stage={}, reminderSent={}, nextStageSent={}", 
                     taskId, reminderStage, reminderSent, nextStageSent);
-            }
+                }
             
         } catch (Exception e) {
             log.error("处理链式延迟提醒消息失败: {}", message, e);
         }
-    }
-
+            }
+            
     /**
      * 检查任务是否应该处理提醒
      */
@@ -109,7 +109,7 @@ public class ChainedReminderConsumer implements RocketMQListener<ChainedReminder
             }
 
             return true;
-
+            
         } catch (Exception e) {
             log.error("检查任务状态失败: taskId={}", taskId, e);
             return false;
@@ -132,7 +132,7 @@ public class ChainedReminderConsumer implements RocketMQListener<ChainedReminder
             // 发送提醒通知
             boolean sent = notificationService.sendGiftReminderNotification(
                 userId, giftLevel, reminderStage, task.getExpireTime());
-
+            
             // 更新提醒记录状态
             if (sent) {
                 // 发送成功，更新状态为SENT

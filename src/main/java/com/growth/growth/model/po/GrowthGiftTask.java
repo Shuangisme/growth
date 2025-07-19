@@ -6,6 +6,12 @@ import java.util.Date;
 
 /**
  * 成长礼任务实体类
+ * 
+ * 业务规则：
+ * 1. 每个用户每个等级终身只能触发一次成长礼（通过uk_user_level_lifetime唯一约束保证）
+ * 2. 升级年份字段用于统计分析和可能的年度约束
+ * 3. 30天过期机制，过期后自动清理
+ * 
  * @author JavaKing   VX： king_987_122
  */
 @Data
@@ -35,6 +41,11 @@ public class GrowthGiftTask {
      * 升级时间
      */
     private Date upgradeTime;
+
+    /**
+     * 升级年份（自动维护，用于唯一性控制和统计分析）
+     */
+    private Integer upgradeYear;
 
     /**
      * 任务状态: 0-待领取, 1-已领取, 2-已过期
@@ -103,5 +114,33 @@ public class GrowthGiftTask {
             }
             throw new IllegalArgumentException("无效的任务状态码: " + code);
         }
+    }
+
+    /**
+     * 检查任务是否已过期
+     * @return true表示已过期
+     */
+    public boolean isExpired() {
+        return expireTime != null && System.currentTimeMillis() > expireTime.getTime();
+    }
+
+    /**
+     * 检查任务是否可以领取
+     * @return true表示可以领取
+     */
+    public boolean isClaimable() {
+        return TaskStatus.UNCLAIMED.getCode().equals(taskStatus) && !isExpired();
+    }
+
+    /**
+     * 获取剩余有效天数
+     * @return 剩余天数，负数表示已过期
+     */
+    public long getRemainingDays() {
+        if (expireTime == null) {
+            return -1;
+        }
+        long remainingMs = expireTime.getTime() - System.currentTimeMillis();
+        return remainingMs / (24 * 60 * 60 * 1000);
     }
 } 

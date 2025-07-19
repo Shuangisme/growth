@@ -70,7 +70,7 @@
             <if test="userLevel.updateTime != null">update_time = #{userLevel.updateTime},</if>
             version = version + 1
         </set>
-        WHERE user_id = #{userLevel.userId} 
+        WHERE user_id = #{userLevel.userId}
         AND version = #{userLevel.version}
     </update>
 

@@ -10,6 +10,7 @@
         <result column="upgrade_time" property="upgradeTime" />
         <result column="expire_time" property="expireTime" />
         <result column="task_status" property="taskStatus" />
+        <result column="gift_content" property="giftContent" />
         <result column="receive_time" property="receiveTime" />
         <result column="remark" property="remark" />
         <result column="create_time" property="createTime" />
@@ -18,20 +19,20 @@
     
     <sql id="Base_Column_List">
         task_id, user_id, from_level, gift_level, upgrade_time, expire_time, 
-        task_status, receive_time, remark, create_time, update_time
+        task_status, gift_content, receive_time, remark, create_time, update_time
     </sql>
 
-    <!-- ==================== 分表操作SQL ====================  -->
+    <!-- ==================== 核心分片操作SQL ====================  -->
     
     <!-- 向指定分片表插入任务 -->
     <insert id="insertIntoShard">
         INSERT INTO ${tableName} (
             task_id, user_id, from_level, gift_level, upgrade_time, expire_time,
-            task_status, receive_time, remark, create_time, update_time
+            task_status, gift_content, receive_time, remark, create_time, update_time
         ) VALUES (
             #{task.taskId}, #{task.userId}, #{task.fromLevel}, #{task.giftLevel}, 
-            #{task.upgradeTime}, #{task.expireTime}, #{task.taskStatus}, #{task.receiveTime}, 
-            #{task.remark}, #{task.createTime}, #{task.updateTime}
+            #{task.upgradeTime}, #{task.expireTime}, #{task.taskStatus}, #{task.giftContent},
+            #{task.receiveTime}, #{task.remark}, #{task.createTime}, #{task.updateTime}
         )
     </insert>
 
@@ -53,6 +54,7 @@
             <if test="task.upgradeTime != null">upgrade_time = #{task.upgradeTime},</if>
             <if test="task.expireTime != null">expire_time = #{task.expireTime},</if>
             <if test="task.taskStatus != null">task_status = #{task.taskStatus},</if>
+            <if test="task.giftContent != null">gift_content = #{task.giftContent},</if>
             <if test="task.receiveTime != null">receive_time = #{task.receiveTime},</if>
             <if test="task.remark != null">remark = #{task.remark},</if>
             <if test="task.updateTime != null">update_time = #{task.updateTime},</if>
@@ -81,48 +83,6 @@
         ORDER BY create_time DESC
     </select>
 
-    <!-- 从指定分片表更新任务状态 -->
-    <update id="updateStatusInShard">
-        UPDATE ${tableName}
-        SET 
-            task_status = #{status},
-            update_time = #{updateTime}
-        WHERE task_id = #{id}
-    </update>
-
-    <!-- 从指定分片表更新任务为已领取 -->
-    <update id="updateToClaimedInShard">
-        UPDATE ${tableName}
-        SET 
-            task_status = 1,
-            receive_time = #{claimTime},
-            update_time = #{updateTime}
-        WHERE task_id = #{id}
-    </update>
-
-    <!-- 从指定分片表查询即将过期的任务（用于提醒） -->
-    <select id="selectTasksForReminderFromShard" resultMap="BaseResultMap">
-        SELECT 
-        <include refid="Base_Column_List" />
-        FROM ${tableName}
-        WHERE 
-            expire_time BETWEEN #{startTime} AND #{endTime}
-            <if test="status != null">
-                AND task_status = #{status}
-            </if>
-        ORDER BY expire_time ASC
-    </select>
-
-    <!-- 从指定分片表统计用户各状态任务数量 -->
-    <select id="countTasksByUserIdAndStatusFromShard" resultMap="BaseResultMap">
-        SELECT 
-            task_status,
-            COUNT(*) as task_count
-        FROM ${tableName}
-        WHERE user_id = #{userId}
-        GROUP BY task_status
-    </select>
-
     <!-- 从指定分片表根据用户ID和目标等级查询任务 -->
     <select id="selectByUserIdAndToLevelFromShard" resultMap="BaseResultMap">
         SELECT 
@@ -132,6 +92,17 @@
             user_id = #{userId}
             AND gift_level = #{toLevel}
         ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据等级区间查询用户任务（分片版本） -->
+    <select id="selectByUserIdAndLevelRangeFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        WHERE 
+            user_id = #{userId}
+            AND gift_level BETWEEN #{levelFrom} AND #{levelTo}
+        ORDER BY gift_level ASC, create_time DESC
     </select>
 
     <!-- 从指定分片表统计用户任务数量 -->
@@ -151,26 +122,42 @@
         </if>
     </select>
 
-    <!-- 从指定分片表获取用户最新任务创建时间 -->
-    <select id="selectLatestCreateTimeByUserIdFromShard" resultType="java.util.Date">
-        SELECT MAX(create_time)
+    <!-- 从指定分片表查询即将过期的任务（用于提醒） -->
+    <select id="selectTasksForReminderFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
         FROM ${tableName}
-        WHERE user_id = #{userId}
+        WHERE 
+            expire_time BETWEEN #{startTime} AND #{endTime}
+            <if test="status != null">
+                AND task_status = #{status}
+            </if>
+        ORDER BY expire_time ASC
     </select>
 
-    <!-- 从指定分片表获取用户最新任务领取时间 -->
-    <select id="selectLatestClaimTimeByUserIdFromShard" resultType="java.util.Date">
-        SELECT MAX(receive_time)
+    <!-- 从指定分片表根据状态统计任务数量 -->
+    <select id="countByStatusFromShard" resultType="long">
+        SELECT COUNT(*)
         FROM ${tableName}
-        WHERE user_id = #{userId}
-        AND receive_time IS NOT NULL
+        <if test="status != null">
+            WHERE task_status = #{status}
+        </if>
     </select>
 
-    <!-- ==================== 跨分片操作SQL（需要在Service层实现） ====================  -->
+    <!-- ==================== 跨分片聚合SQL（在Service层实现分片遍历逻辑）====================  -->
     
-    <!-- 批量更新过期任务 - 需要在Service层遍历所有分片执行 -->
-    <!-- 分页查询任务 - 需要在Service层聚合所有分片结果 -->
-    <!-- 根据状态统计任务数量 - 需要在Service层汇总所有分片统计结果 -->
-    <!-- 统计所有任务数量 - 需要在Service层汇总所有分片统计结果 -->
+    <!-- 注意：以下跨分片聚合方法的具体实现在 GrowthGiftTaskServiceImpl 中完成 -->
+    <!-- 因为MyBatis无法直接实现跨分片的聚合查询，需要在Service层遍历16个分片表进行聚合 -->
+    
+    <!-- selectByPrimaryKey: 在Service层根据taskId计算userId并确定分片 -->
+    <!-- updateByPrimaryKeySelective: 在Service层根据taskId计算userId并确定分片 -->
+    <!-- countByStatus: 在Service层遍历16个分片表调用countByStatusFromShard并求和 -->
+    <!-- countByUserId: 在Service层根据userId确定分片调用countByUserIdFromShard -->
+    <!-- countByUserIdAndStatus: 在Service层根据userId确定分片调用countByUserIdAndStatusFromShard -->
+    <!-- selectLatestCreateTimeByUserId: 在Service层根据userId确定分片查询最新创建时间 -->
+    <!-- selectLatestClaimTimeByUserId: 在Service层根据userId确定分片查询最新领取时间 -->
+    <!-- selectTasksForReminder: 在Service层遍历16个分片表调用selectTasksForReminderFromShard并合并 -->
+    <!-- selectTasksPaginated: 在Service层遍历16个分片表并进行分页聚合 -->
+    <!-- selectByCondition: 在Service层遍历16个分片表根据条件查询并合并 -->
 
 </mapper> 

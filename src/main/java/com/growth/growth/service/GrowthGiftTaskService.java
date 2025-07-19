@@ -72,10 +72,28 @@ public interface GrowthGiftTaskService {
     boolean claimGift(String taskId, String userId);
 
     /**
-     * 批量处理过期任务
+     * 处理过期的成长礼任务
      * @return 处理的任务数量
      */
     int processExpiredTasks();
+
+    // ==================== 新增：按表/按数据库查询方法 ====================
+    
+    /**
+     * 从指定表查询即将过期的任务
+     * @param tableName 表名
+     * @param startTime 开始时间
+     * @param endTime 结束时间
+     * @return 即将过期的任务列表
+     */
+    List<GrowthGiftTask> getExpiringTasksFromTable(String tableName, Date startTime, Date endTime);
+
+    /**
+     * 处理指定数据库的过期任务
+     * @param dbIndex 数据库索引 (0-127)
+     * @return 处理的任务数量
+     */
+    int processExpiredTasksForDatabase(int dbIndex);
 
     /**
      * 获取即将过期的任务（用于提醒）

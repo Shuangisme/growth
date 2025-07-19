@@ -29,9 +29,7 @@ public class GrowthMQConfig {
         
         /** 提醒调度事件（延迟消息） */
         public static final String REMINDER_SCHEDULE = "growth_reminder_schedule";
-        
-        /** 任务过期事件（延迟消息） */
-        public static final String TASK_EXPIRE = "growth_task_expire";
+
         
         /** 成长礼领取事件 */
         public static final String GIFT_RECEIVE = "growth_gift_receive";

@@ -87,9 +87,10 @@ public class UserLevel {
     private Date updateTime;
 
     /**
-     * 版本号（乐观锁）
+     * 版本号（幂等控制）- 存储binlog变更时间戳
+     * 用于避免重复处理和乱序消息，只有当消息时间戳 >= 此版本号时才处理
      */
-    private Integer version;
+    private Long version;
 
     /**
      * 用户状态枚举

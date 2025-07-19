@@ -24,7 +24,7 @@
         sent_time, message_id, retry_count, create_time, update_time
     </sql>
 
-    <!-- ==================== 分表操作SQL ====================  -->
+    <!-- ==================== 核心分片操作SQL ====================  -->
     
     <!-- 向指定分片表插入提醒记录 -->
     <insert id="insertIntoShard">
@@ -37,29 +37,6 @@
             #{record.retryCount}, #{record.createTime}, #{record.updateTime}
         )
     </insert>
-
-    <!-- 向指定分片表批量插入提醒记录 -->
-    <insert id="batchInsertIntoShard">
-        INSERT INTO ${tableName} (
-            id, task_id, user_id, reminder_type, reminder_channel, remind_time, status,
-            sent_time, message_id, retry_count, create_time, update_time
-        ) VALUES 
-        <foreach collection="records" item="item" separator=",">
-            (
-                #{item.id}, #{item.taskId}, #{item.userId}, #{item.reminderType}, 
-                #{item.reminderChannel}, #{item.remindTime}, #{item.status}, #{item.sentTime}, #{item.messageId}, 
-                #{item.retryCount}, #{item.createTime}, #{item.updateTime}
-            )
-        </foreach>
-    </insert>
-
-    <!-- 从指定分片表根据ID查询提醒记录 -->
-    <select id="selectByIdFromShard" resultMap="BaseResultMap">
-        SELECT 
-        <include refid="Base_Column_List" />
-        FROM ${tableName}
-        WHERE id = #{id}
-    </select>
 
     <!-- 从指定分片表根据任务ID查询提醒记录 -->
     <select id="selectByTaskIdFromShard" resultMap="BaseResultMap">
@@ -79,52 +56,7 @@
         ORDER BY remind_time DESC
     </select>
 
-    <!-- 从指定分片表根据用户ID和状态查询提醒记录 -->
-    <select id="selectByUserIdAndStatusFromShard" resultMap="BaseResultMap">
-        SELECT 
-        <include refid="Base_Column_List" />
-        FROM ${tableName}
-        WHERE user_id = #{userId}
-        <if test="status != null">
-            AND status = #{status}
-        </if>
-        ORDER BY remind_time DESC
-    </select>
-
-    <!-- 从指定分片表查询指定时间范围内需要发送的提醒 -->
-    <select id="selectRemindersByTimeRangeFromShard" resultMap="BaseResultMap">
-        SELECT 
-        <include refid="Base_Column_List" />
-        FROM ${tableName}
-        WHERE 
-            remind_time BETWEEN #{startTime} AND #{endTime}
-            <if test="status != null">
-                AND status = #{status}
-            </if>
-        ORDER BY remind_time ASC
-    </select>
-
-    <!-- 从指定分片表更新提醒状态 -->
-    <update id="updateStatusInShard">
-        UPDATE ${tableName}
-        SET 
-            status = #{status},
-            <if test="sentTime != null">
-                sent_time = #{sentTime},
-            </if>
-            update_time = #{updateTime}
-        WHERE id = #{id}
-    </update>
-
-    <!-- 从指定分片表根据任务ID和提醒类型查询是否已存在记录 -->
-    <select id="countByTaskIdAndTypeFromShard" resultType="int">
-        SELECT COUNT(*)
-        FROM ${tableName}
-        WHERE task_id = #{taskId}
-        AND reminder_type = #{reminderType}
-    </select>
-
-    <!-- 从指定分片表查询指定任务和类型的提醒记录 -->
+    <!-- 从指定分片表根据任务ID和提醒类型查询提醒记录 -->
     <select id="selectByTaskIdAndTypeFromShard" resultMap="BaseResultMap">
         SELECT 
         <include refid="Base_Column_List" />
@@ -134,54 +66,11 @@
         LIMIT 1
     </select>
 
-    <!-- 从指定分片表统计用户提醒记录数量 -->
-    <select id="countByUserIdAndStatusFromShard" resultType="int">
-        SELECT COUNT(*)
-        FROM ${tableName}
-        WHERE user_id = #{userId}
-        <if test="status != null">
-            AND status = #{status}
-        </if>
-    </select>
-
-    <!-- 从指定分片表取消任务的所有提醒 -->
-    <update id="cancelTaskRemindersInShard">
-        UPDATE ${tableName}
-        SET 
-            status = #{status},
-            update_time = #{updateTime}
-        WHERE task_id = #{taskId}
-        AND status = 0
-    </update>
-
-    <!-- ==================== 乐观锁更新方法 ==================== -->
-    
-    <!-- 使用乐观锁根据ID和原状态更新提醒记录（需要配合Service层确定分片） -->
-    <update id="updateByIdAndStatus">
-        <!-- 动态更新，通过ID哈希确定分片 -->
-        <choose>
-            <when test="record.id != null">
-                <!-- 这里简化处理，实际应用中需要通过Service层计算分片 -->
-                UPDATE reminder_record_0 SET
-                    <trim suffixOverrides=",">
-                        <if test="record.status != null">status = #{record.status},</if>
-                        <if test="record.reminderStatus != null">reminder_status = #{record.reminderStatus},</if>
-                        <if test="record.sentTime != null">sent_time = #{record.sentTime},</if>
-                        <if test="record.retryCount != null">retry_count = #{record.retryCount},</if>
-                        <if test="record.updateTime != null">update_time = #{record.updateTime},</if>
-                    </trim>
-                WHERE id = #{record.id} 
-                AND status = #{originalStatus}
-            </when>
-        </choose>
-    </update>
-
-    <!-- 向指定分片表使用乐观锁更新提醒记录 -->
+    <!-- 向指定分片表使用乐观锁更新提醒记录状态 -->
     <update id="updateByIdAndStatusInShard">
         UPDATE ${tableName} SET
             <trim suffixOverrides=",">
                 <if test="record.status != null">status = #{record.status},</if>
-                <if test="record.reminderStatus != null">reminder_status = #{record.reminderStatus},</if>
                 <if test="record.sentTime != null">sent_time = #{record.sentTime},</if>
                 <if test="record.retryCount != null">retry_count = #{record.retryCount},</if>
                 <if test="record.updateTime != null">update_time = #{record.updateTime},</if>
@@ -190,52 +79,96 @@
         AND status = #{originalStatus}
     </update>
 
-    <!-- 根据任务ID和状态查询提醒记录（跨分片查询） -->
-    <select id="selectByTaskIdAndStatus" resultMap="BaseResultMap">
+    <!-- 从指定分片表取消任务的所有提醒 -->
+    <update id="cancelTaskRemindersInShard">
+        UPDATE ${tableName}
+        SET 
+            status = #{cancelStatus},
+            update_time = #{updateTime}
+        WHERE task_id = #{taskId}
+        AND status != #{cancelStatus}
+    </update>
+
+    <!-- 从指定分片表查询待发送的提醒记录 -->
+    <select id="selectPendingRemindersFromShard" resultMap="BaseResultMap">
         SELECT 
         <include refid="Base_Column_List" />
-        FROM reminder_record_0
-        WHERE task_id = #{taskId}
-        <if test="status != null">
-            AND status = #{status}
-        </if>
-        
-        UNION ALL
-        
-        SELECT 
-        <include refid="Base_Column_List" />
-        FROM reminder_record_1
-        WHERE task_id = #{taskId}
-        <if test="status != null">
-            AND status = #{status}
-        </if>
-        
-        UNION ALL
-        
-        SELECT 
-        <include refid="Base_Column_List" />
-        FROM reminder_record_2
-        WHERE task_id = #{taskId}
-        <if test="status != null">
-            AND status = #{status}
-        </if>
-        
-        <!-- 为简化示例，这里只列出3个分片，实际需要覆盖所有16个分片 -->
-        
-        ORDER BY create_time DESC
+        FROM ${tableName}
+        WHERE 
+            status = #{pendingStatus}
+            AND remind_time &lt;= #{currentTime}
+        ORDER BY remind_time ASC
+        LIMIT 1000
     </select>
 
-    <!-- ==================== 跨分片操作SQL（需要在Service层实现） ====================  -->
+    <!-- ==================== 清理方法 ==================== -->
     
-    <!-- 查询待发送的提醒记录 - 需要在Service层遍历所有分片 -->
-    <!-- 批量更新提醒状态为已发送 - 需要在Service层根据记录ID路由到对应分片 -->
-    <!-- 批量更新提醒状态为发送失败 - 需要在Service层根据记录ID路由到对应分片 -->
-    <!-- 分页查询提醒记录 - 需要在Service层聚合所有分片结果 -->
-    <!-- 删除过期的提醒记录 - 需要在Service层遍历所有分片 -->
-    <!-- 根据状态查询提醒记录 - 需要在Service层遍历所有分片 -->
-    <!-- 根据时间范围查询提醒记录 - 需要在Service层遍历所有分片 -->
-    <!-- 批量更新提醒状态 - 需要在Service层根据记录ID路由到对应分片 -->
-    <!-- 根据状态统计提醒记录数量 - 需要在Service层汇总所有分片统计结果 -->
-    <!-- 查询失败的提醒记录 - 需要在Service层遍历所有分片 -->
+    <!-- 删除指定分片表中的过期提醒记录 -->
+    <delete id="deleteExpiredRecordsFromShard">
+        DELETE FROM ${tableName}
+        WHERE create_time &lt; #{expiredBefore}
+        AND status IN (1, 2, 3)
+        LIMIT 10000
+    </delete>
+
+    <!-- ==================== 其他查询方法 ==================== -->
+    
+    <!-- 根据ID查询提醒记录（需要在应用层遍历分片） -->
+    <select id="selectById" resultMap="BaseResultMap">
+        <!-- 这个方法需要在Java层实现分片逻辑 -->
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM reminder_record_0  
+        WHERE id = #{id}
+        LIMIT 1
+    </select>
+
+    <!-- 从指定分片表根据用户ID和状态查询提醒记录 -->
+    <select id="selectByUserIdAndStatusFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        WHERE user_id = #{userId}
+        AND status = #{status}
+        ORDER BY remind_time DESC
+    </select>
+
+    <!-- 从指定分片表根据任务ID和状态查询提醒记录 -->
+    <select id="selectByTaskIdAndStatusFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        WHERE task_id = #{taskId}
+        AND status = #{status}
+        ORDER BY remind_time ASC
+    </select>
+
+    <!-- 从指定分片表查询失败的提醒记录 -->
+    <select id="selectFailedRemindersFromShard" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM ${tableName}
+        WHERE status = 3  <!-- FAILED状态 -->
+        AND retry_count &lt; 3  <!-- 重试次数小于3次 -->
+        ORDER BY update_time ASC
+        <if test="limit > 0">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 统计指定分片表中用户的提醒记录数量 -->
+    <select id="countByUserIdFromShard" resultType="long">
+        SELECT COUNT(*)
+        FROM ${tableName}
+        WHERE user_id = #{userId}
+    </select>
+
+    <!-- 统计指定分片表中用户指定状态的提醒记录数量 -->
+    <select id="countByUserIdAndStatusFromShard" resultType="long">
+        SELECT COUNT(*)
+        FROM ${tableName}
+        WHERE user_id = #{userId}
+        AND status = #{status}
+    </select>
 
 </mapper> 

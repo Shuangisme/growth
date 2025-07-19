@@ -11,15 +11,7 @@ import java.util.List;
  */
 public interface ReminderService {
 
-    /**
-     * 创建任务提醒
-     * @param taskId 任务ID
-     * @param userId 用户ID
-     * @param reminderType 提醒类型
-     * @param scheduledTime 计划发送时间
-     * @return 提醒记录ID
-     */
-    String createTaskReminder(String taskId, String userId, Integer reminderType, Date scheduledTime);
+
 
     /**
      * 链式创建下一个提醒（由延迟消息触发）
@@ -46,14 +38,6 @@ public interface ReminderService {
      * @return 处理的提醒数量
      */
     int processPendingReminders(int limit);
-
-    /**
-     * 根据时间范围获取需要发送的提醒
-     * @param startTime 开始时间
-     * @param endTime 结束时间
-     * @return 提醒记录列表
-     */
-    List<ReminderRecord> getRemindersByTimeRange(Date startTime, Date endTime);
 
     /**
      * 发送单个提醒
@@ -232,6 +216,16 @@ public interface ReminderService {
     long countRemindersByUserId(String userId);
 
     /**
+     * 根据用户ID和状态查询提醒记录，支持分页
+     * @param userId 用户ID
+     * @param status 状态（可选，null表示查询所有状态）
+     * @param offset 偏移量
+     * @param limit 限制数量
+     * @return 提醒记录列表
+     */
+    List<ReminderRecord> getUserRemindersPaginated(String userId, Integer status, int offset, int limit);
+
+    /**
      * 重新发送失败的提醒
      * @param taskId 任务ID
      * @return 重新发送的数量
@@ -267,12 +261,54 @@ public interface ReminderService {
     boolean cancelReminderByTaskAndStage(String taskId, String userId, Integer reminderStage);
 
     /**
-     * 根据任务ID、用户ID和提醒阶段查找提醒记录
+     * 通过提醒记录ID和阶段查找提醒记录
      * @param taskId 任务ID
      * @param userId 用户ID
      * @param reminderStage 提醒阶段
-     * @return 提醒记录，如果不存在则返回null
+     * @return 提醒记录
      */
     ReminderRecord findReminderByTaskAndStage(String taskId, String userId, Integer reminderStage);
+
+    // ==================== 新增：按表查询方法 ====================
+    
+    /**
+     * 从指定表查询过期的提醒记录
+     * @param tableName 表名
+     * @param startTime 开始时间
+     * @param endTime 结束时间
+     * @return 过期提醒记录列表
+     */
+    List<ReminderRecord> getOverdueRemindersFromTable(String tableName, Date startTime, Date endTime);
+
+    /**
+     * 从指定表统计过期的提醒数量
+     * @param tableName 表名
+     * @param currentTime 当前时间
+     * @return 过期提醒数量
+     */
+    int countOverdueRemindersFromTable(String tableName, Date currentTime);
+
+    /**
+     * 标记提醒为已发送状态
+     * @param reminderId 提醒ID
+     * @param sendTime 发送时间
+     * @return 是否成功
+     */
+    boolean markReminderAsSent(String reminderId, Date sendTime);
+
+    /**
+     * 标记提醒为已取消状态
+     * @param reminderId 提醒ID
+     * @param cancelTime 取消时间
+     * @return 是否成功
+     */
+    boolean markReminderAsCancelled(String reminderId, Date cancelTime);
+
+    /**
+     * 标记提醒为失败状态
+     * @param reminderId 提醒ID
+     * @return 是否成功
+     */
+    boolean markReminderAsFailed(String reminderId);
 
 } 
