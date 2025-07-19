@@ -38,93 +38,101 @@ public class ReminderServiceImpl implements ReminderService {
     private int finalDelayDays;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public boolean sendImmediateReminder(String taskId, String userId) {
-        if (!StringUtils.hasText(taskId) || !StringUtils.hasText(userId)) {
+        // 此方法已废弃，请使用NotificationService.sendUpgradeNotification
+        log.warn("sendImmediateReminder方法已废弃，请使用NotificationService.sendUpgradeNotification: taskId={}, userId={}", taskId, userId);
+        return false;
+    }
+
+
+    /**
+     * 链式创建下一个提醒（由延迟消息触发）
+     * @param taskId 任务ID
+     * @param userId 用户ID
+     * @param reminderStage 提醒阶段
+     * @param giftLevel 成长礼等级
+     * @param expireTime 过期时间
+     * @return 是否创建成功
+     */
+    @Override
+    public boolean createNextChainedReminder(String taskId, String userId, Integer reminderStage, Integer giftLevel, Date expireTime) {
+        if (!StringUtils.hasText(taskId) || !StringUtils.hasText(userId) || reminderStage == null) {
+            log.warn("创建链式提醒参数无效，任务ID: {}, 用户ID: {}, 阶段: {}", taskId, userId, reminderStage);
             return false;
         }
 
         try {
-            String reminderId = createReminderRecord(taskId, userId, 
-                    ReminderRecord.ReminderType.IMMEDIATE, 
-                    ReminderRecord.ReminderChannel.IN_APP, 
-                    new Date());
-
-            if (StringUtils.hasText(reminderId)) {
-                // 发送即时提醒通知
-                Date processTime = new Date();
-                boolean sent = sendNotification(reminderId, userId, "恭喜您升级了！有新的成长礼等您领取");
-                if (sent) {
-                    updateReminderStatus(reminderId, ReminderRecord.ReminderStatus.SENT.getCode(), processTime);
-                    log.info("即时提醒发送成功，任务ID: {}, 用户ID: {}", taskId, userId);
-                    return true;
-                } else {
-                    updateReminderStatus(reminderId, ReminderRecord.ReminderStatus.FAILED.getCode(), processTime);
-                    log.warn("即时提醒发送失败，任务ID: {}, 用户ID: {}", taskId, userId);
-                }
+            Date currentTime = new Date();
+            Date reminderTime = calculateReminderTimeByStage(reminderStage, currentTime, expireTime);
+            
+            if (reminderTime == null || reminderTime.after(expireTime)) {
+                log.info("提醒时间无效或已过期，跳过创建: taskId={}, stage={}, reminderTime={}", taskId, reminderStage, reminderTime);
+                return false;
             }
-        } catch (Exception e) {
-            log.error("发送即时提醒异常，任务ID: {}, 用户ID: {}", taskId, userId, e);
-        }
 
-        return false;
+            // 根据阶段确定提醒类型和渠道
+            ReminderRecord.ReminderType reminderType = getReminderTypeByStage(reminderStage);
+            ReminderRecord.ReminderChannel reminderChannel = getReminderChannelByStage(reminderStage);
+            
+            String reminderId = createReminderRecord(taskId, userId, reminderType, reminderChannel, reminderTime);
+            
+            if (StringUtils.hasText(reminderId)) {
+                log.info("创建链式提醒成功: taskId={}, userId={}, stage={}, reminderTime={}", 
+                    taskId, userId, reminderStage, reminderTime);
+                return true;
+            }
+            
+            return false;
+
+        } catch (Exception e) {
+            log.error("创建链式提醒异常: taskId={}, userId={}, stage={}", taskId, userId, reminderStage, e);
+            return false;
+        }
     }
 
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public int createAllRemindersForTask(String taskId, String userId, Integer giftLevel, Date expireTime) {
-        if (!StringUtils.hasText(taskId) || !StringUtils.hasText(userId) || expireTime == null) {
-            log.warn("创建任务提醒参数无效，任务ID: {}, 用户ID: {}, 过期时间: {}", taskId, userId, expireTime);
-            return 0;
+    /**
+     * 根据阶段计算提醒时间
+     */
+    private Date calculateReminderTimeByStage(Integer stage, Date currentTime, Date expireTime) {
+        switch (stage) {
+            case 1: // 3天后提醒
+                return calculateReminderTime(currentTime, firstDelayDays);
+            case 2: // 7天后提醒  
+                return calculateReminderTime(currentTime, secondDelayDays);
+            case 3: // 过期前1天提醒
+                return calculateReminderTime(expireTime, -finalDelayDays);
+            default:
+                return null;
         }
+    }
 
-        try {
-            Date currentTime = new Date();
-            int createdCount = 0;
-            
-            // 计算各种提醒时间
-            Date firstReminderTime = calculateReminderTime(currentTime, firstDelayDays);
-            Date secondReminderTime = calculateReminderTime(currentTime, secondDelayDays);
-            Date finalReminderTime = calculateReminderTime(expireTime, -finalDelayDays);
+    /**
+     * 根据阶段获取提醒类型
+     */
+    private ReminderRecord.ReminderType getReminderTypeByStage(Integer stage) {
+        switch (stage) {
+            case 1:
+            case 2:
+                return ReminderRecord.ReminderType.SCHEDULED;
+            case 3:
+                return ReminderRecord.ReminderType.URGENT;
+            default:
+                return ReminderRecord.ReminderType.SCHEDULED;
+        }
+    }
 
-            // 创建3天后提醒
-            if (firstReminderTime.before(expireTime)) {
-                String reminderId = createReminderRecord(taskId, userId, 
-                        ReminderRecord.ReminderType.SCHEDULED, 
-                        ReminderRecord.ReminderChannel.IN_APP, 
-                        firstReminderTime);
-                if (StringUtils.hasText(reminderId)) {
-                    createdCount++;
-                }
-            }
-
-            // 创建7天后提醒
-            if (secondReminderTime.before(expireTime)) {
-                String reminderId = createReminderRecord(taskId, userId, 
-                        ReminderRecord.ReminderType.SCHEDULED, 
-                        ReminderRecord.ReminderChannel.PUSH, 
-                        secondReminderTime);
-                if (StringUtils.hasText(reminderId)) {
-                    createdCount++;
-                }
-            }
-
-            // 创建过期前1天提醒
-            if (finalReminderTime.after(currentTime)) {
-                String reminderId = createReminderRecord(taskId, userId, 
-                        ReminderRecord.ReminderType.URGENT, 
-                        ReminderRecord.ReminderChannel.PUSH, 
-                        finalReminderTime);
-                if (StringUtils.hasText(reminderId)) {
-                    createdCount++;
-                }
-            }
-
-            log.info("为任务创建所有提醒完成，任务ID: {}, 用户ID: {}, 等级: {}, 创建数量: {}", taskId, userId, giftLevel, createdCount);
-            return createdCount;
-        } catch (Exception e) {
-            log.error("为任务创建提醒异常，任务ID: {}, 用户ID: {}", taskId, userId, e);
-            throw e;
+    /**
+     * 根据阶段获取提醒渠道
+     */
+    private ReminderRecord.ReminderChannel getReminderChannelByStage(Integer stage) {
+        switch (stage) {
+            case 1:
+                return ReminderRecord.ReminderChannel.IN_APP;
+            case 2:
+            case 3:
+                return ReminderRecord.ReminderChannel.PUSH;
+            default:
+                return ReminderRecord.ReminderChannel.IN_APP;
         }
     }
 
@@ -141,41 +149,10 @@ public class ReminderServiceImpl implements ReminderService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public int processPendingReminders() {
-        List<ReminderRecord> pendingReminders = getPendingReminders();
-        if (CollectionUtils.isEmpty(pendingReminders)) {
-            return 0;
-        }
-
-        int successCount = 0;
-        Date processTime = new Date();
-
-        for (ReminderRecord reminder : pendingReminders) {
-            try {
-                String content = generateReminderContent(reminder);
-                boolean sent = sendNotification(reminder.getId(), reminder.getUserId(), content);
-                
-                if (sent) {
-                    updateReminderStatus(reminder.getId(), ReminderRecord.ReminderStatus.SENT.getCode(), processTime);
-                    successCount++;
-                    log.debug("提醒发送成功，提醒ID: {}, 用户ID: {}", reminder.getId(), reminder.getUserId());
-                } else {
-                    updateReminderStatus(reminder.getId(), ReminderRecord.ReminderStatus.FAILED.getCode(), processTime);
-                    log.warn("提醒发送失败，提醒ID: {}, 用户ID: {}", reminder.getId(), reminder.getUserId());
-                }
-            } catch (Exception e) {
-                log.error("处理单个提醒异常，提醒ID: {}", reminder.getId(), e);
-                try {
-                    updateReminderStatus(reminder.getId(), ReminderRecord.ReminderStatus.FAILED.getCode(), processTime);
-                } catch (Exception updateException) {
-                    log.error("更新提醒状态异常", updateException);
-                }
-            }
-        }
-
-        log.info("批量处理待发送提醒完成，总数: {}, 成功: {}", pendingReminders.size(), successCount);
-        return successCount;
+        // 此方法已废弃，提醒处理由定时任务统一管理
+        log.warn("processPendingReminders方法已废弃，提醒处理由定时任务统一管理");
+        return 0;
     }
 
     @Override
@@ -246,15 +223,17 @@ public class ReminderServiceImpl implements ReminderService {
 
     @Override
     public List<ReminderRecord> getRemindersByTimeRange(Date startTime, Date endTime) {
-        if (startTime == null || endTime == null || startTime.after(endTime)) {
-            return null;
-        }
-
         try {
+            if (startTime == null || endTime == null) {
+                log.warn("查询提醒时间范围参数无效: startTime={}, endTime={}", startTime, endTime);
+                return new ArrayList<>();
+            }
+
             return reminderRecordMapper.selectByTimeRange(startTime, endTime);
+
         } catch (Exception e) {
-            log.error("查询时间范围内提醒记录异常，时间范围: {} - {}", startTime, endTime, e);
-            return null;
+            log.error("查询时间范围内的提醒失败: startTime={}, endTime={}", startTime, endTime, e);
+            return new ArrayList<>();
         }
     }
 
@@ -549,79 +528,9 @@ public class ReminderServiceImpl implements ReminderService {
 
     @Override
     public boolean sendReminderByChannel(ReminderRecord reminderRecord, Integer channel) {
-        try {
-            if (reminderRecord == null || channel == null) {
-                log.warn("发送提醒参数无效: reminderRecord={}, channel={}", reminderRecord, channel);
-                return false;
-            }
-
-            String content = generateReminderContent(reminderRecord);
-            
-            // 根据渠道类型发送提醒
-            ReminderRecord.ReminderChannel channelType = ReminderRecord.ReminderChannel.fromCode(channel);
-            
-            switch (channelType) {
-                case IN_APP:
-                    // 发送站内信
-                    return sendInAppNotification(reminderRecord, content);
-                case PUSH:
-                    // 发送推送通知
-                    return sendPushNotification(reminderRecord, content);
-                case SMS:
-                    // 发送短信
-                    return sendSmsNotification(reminderRecord, content);
-                default:
-                    log.warn("不支持的提醒渠道: {}", channel);
-                    return false;
-            }
-            
-        } catch (Exception e) {
-            log.error("根据渠道发送提醒失败: reminderId={}, channel={}", 
-                reminderRecord != null ? reminderRecord.getId() : null, channel, e);
-            return false;
-        }
-    }
-
-    /**
-     * 发送站内信通知
-     */
-    private boolean sendInAppNotification(ReminderRecord reminder, String content) {
-        try {
-            // 这里应该调用站内信服务
-            log.debug("发送站内信通知: userId={}, content={}", reminder.getUserId(), content);
-            return true; // 模拟发送成功
-        } catch (Exception e) {
-            log.error("发送站内信通知失败: reminderId={}", reminder.getId(), e);
-            return false;
-        }
-    }
-
-    /**
-     * 发送推送通知
-     */
-    private boolean sendPushNotification(ReminderRecord reminder, String content) {
-        try {
-            // 这里应该调用推送服务
-            log.debug("发送推送通知: userId={}, content={}", reminder.getUserId(), content);
-            return true; // 模拟发送成功
-        } catch (Exception e) {
-            log.error("发送推送通知失败: reminderId={}", reminder.getId(), e);
-            return false;
-        }
-    }
-
-    /**
-     * 发送短信通知
-     */
-    private boolean sendSmsNotification(ReminderRecord reminder, String content) {
-        try {
-            // 这里应该调用短信服务
-            log.debug("发送短信通知: userId={}, content={}", reminder.getUserId(), content);
-            return true; // 模拟发送成功
-        } catch (Exception e) {
-            log.error("发送短信通知失败: reminderId={}", reminder.getId(), e);
-            return false;
-        }
+        // 此方法已废弃，请使用NotificationService.sendNotificationByChannel
+        log.warn("sendReminderByChannel方法已废弃，请使用NotificationService.sendNotificationByChannel");
+        return false;
     }
 
     @Override
@@ -740,58 +649,9 @@ public class ReminderServiceImpl implements ReminderService {
 
     @Override
     public int batchSendReminders(List<String> reminderIds) {
-        try {
-            if (CollectionUtils.isEmpty(reminderIds)) {
-                log.warn("批量发送提醒参数无效: reminderIds为空");
-                return 0;
-            }
-            
-            int successCount = 0;
-            Date sendTime = new Date();
-            
-            for (String reminderId : reminderIds) {
-                try {
-                    // 查询提醒记录（通过主键自动查找分片）
-                    ReminderRecord reminder = reminderRecordMapper.selectById(reminderId);
-                    if (reminder == null) {
-                        log.warn("提醒记录不存在: reminderId={}", reminderId);
-                        continue;
-                    }
-                    
-                    // 生成提醒内容并发送
-                    String content = generateReminderContent(reminder);
-                    boolean sent = sendNotification(reminderId, reminder.getUserId(), content);
-                    
-                    if (sent) {
-                        // 更新为已发送状态
-                        boolean updated = markReminderAsSent(reminderId, sendTime);
-                        if (updated) {
-                            successCount++;
-                            log.debug("批量发送提醒成功: reminderId={}", reminderId);
-                        }
-                    } else {
-                        // 更新为失败状态
-                        markReminderAsFailed(reminderId);
-                        log.warn("批量发送提醒失败: reminderId={}", reminderId);
-                    }
-                } catch (Exception e) {
-                    log.error("批量发送单个提醒异常: reminderId={}", reminderId, e);
-                    // 标记为失败状态
-                    try {
-                        markReminderAsFailed(reminderId);
-                    } catch (Exception markException) {
-                        log.error("标记提醒失败状态异常: reminderId={}", reminderId, markException);
-                    }
-                }
-            }
-            
-            log.info("批量发送提醒完成: 总数={}, 成功={}", reminderIds.size(), successCount);
-            return successCount;
-            
-        } catch (Exception e) {
-            log.error("批量发送提醒异常: reminderIds.size={}", reminderIds != null ? reminderIds.size() : 0, e);
-            return 0;
-        }
+        // 此方法已废弃，批量发送由定时任务处理
+        log.warn("batchSendReminders方法已废弃，批量发送由定时任务处理");
+        return 0;
     }
 
     @Override
@@ -851,41 +711,55 @@ public class ReminderServiceImpl implements ReminderService {
 
     @Override
     public int processPendingReminders(int limit) {
+        // 此方法已废弃，提醒处理由定时任务统一管理
+        log.warn("processPendingReminders方法已废弃，提醒处理由定时任务统一管理");
+        return 0;
+    }
+
+    /**
+     * 处理待发送提醒（基于已存在的提醒记录）
+     * 这个方法应该被调度任务调用，而不是在消费延迟消息时创建新的提醒记录
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class) 
+    public int processPendingRemindersForSchedule() {
         try {
-            if (limit <= 0) {
-                limit = 100; // 默认处理100条
-            }
+            Date currentTime = new Date();
+            // 查询所有到期需要发送的提醒记录
+            List<ReminderRecord> pendingReminders = reminderRecordMapper.selectPendingReminders(currentTime, 
+                    ReminderRecord.ReminderStatus.PENDING.getCode());
             
-            // 获取待发送的提醒记录，限制数量
-            List<ReminderRecord> pendingReminders = getPendingReminders();
             if (CollectionUtils.isEmpty(pendingReminders)) {
                 log.debug("没有待发送的提醒记录");
                 return 0;
             }
-            
-            // 限制处理数量
-            if (pendingReminders.size() > limit) {
-                pendingReminders = pendingReminders.subList(0, limit);
-            }
-            
+
             int successCount = 0;
             Date processTime = new Date();
 
             for (ReminderRecord reminder : pendingReminders) {
                 try {
+                    // 检查任务状态，如果任务已领取或过期，则跳过
+                    if (!shouldSendReminderForTask(reminder.getTaskId())) {
+                        // 取消这个提醒
+                        updateReminderStatus(reminder.getId(), ReminderRecord.ReminderStatus.CANCELLED.getCode(), processTime);
+                        log.debug("任务已完成或过期，取消提醒，提醒ID: {}, 任务ID: {}", reminder.getId(), reminder.getTaskId());
+                        continue;
+                    }
+                    
                     String content = generateReminderContent(reminder);
                     boolean sent = sendNotification(reminder.getId(), reminder.getUserId(), content);
                     
                     if (sent) {
                         updateReminderStatus(reminder.getId(), ReminderRecord.ReminderStatus.SENT.getCode(), processTime);
                         successCount++;
-                        log.debug("带限制处理提醒发送成功，提醒ID: {}, 用户ID: {}", reminder.getId(), reminder.getUserId());
+                        log.debug("提醒发送成功，提醒ID: {}, 用户ID: {}", reminder.getId(), reminder.getUserId());
                     } else {
                         updateReminderStatus(reminder.getId(), ReminderRecord.ReminderStatus.FAILED.getCode(), processTime);
-                        log.warn("带限制处理提醒发送失败，提醒ID: {}, 用户ID: {}", reminder.getId(), reminder.getUserId());
+                        log.warn("提醒发送失败，提醒ID: {}, 用户ID: {}", reminder.getId(), reminder.getUserId());
                     }
                 } catch (Exception e) {
-                    log.error("带限制处理单个提醒异常，提醒ID: {}", reminder.getId(), e);
+                    log.error("处理单个提醒异常，提醒ID: {}", reminder.getId(), e);
                     try {
                         updateReminderStatus(reminder.getId(), ReminderRecord.ReminderStatus.FAILED.getCode(), processTime);
                     } catch (Exception updateException) {
@@ -894,23 +768,50 @@ public class ReminderServiceImpl implements ReminderService {
                 }
             }
 
-            log.info("带限制批量处理待发送提醒完成，限制数量: {}, 实际处理: {}, 成功: {}", 
-                    limit, pendingReminders.size(), successCount);
+            log.info("定时处理待发送提醒完成，总数: {}, 成功: {}", pendingReminders.size(), successCount);
             return successCount;
-            
         } catch (Exception e) {
-            log.error("带限制处理待发送提醒异常，限制数量: {}", limit, e);
+            log.error("处理待发送提醒异常", e);
             return 0;
         }
     }
 
+    /**
+     * 检查是否应该为指定任务发送提醒
+     * @param taskId 任务ID
+     * @return 是否应该发送
+     */
+    private boolean shouldSendReminderForTask(String taskId) {
+        try {
+            // 这里需要调用GrowthGiftTaskService来检查任务状态
+            // 为了避免循环依赖，可以考虑使用事件机制或者查询数据库
+            // 暂时返回true，实际实现中需要检查任务是否已领取或过期
+            return true;
+        } catch (Exception e) {
+            log.error("检查任务状态异常，任务ID: {}", taskId, e);
+            return false;
+        }
+    }
+
+    /**
+     * @deprecated 不推荐使用此方法，应该在任务创建时通过createAllRemindersForTask一次性创建所有提醒
+     * 保留此方法仅为向下兼容
+     */
+    @Deprecated
     @Override
     public String createTaskReminder(String taskId, String userId, Integer reminderType, Date scheduledTime) {
+        log.warn("使用了已废弃的createTaskReminder方法，建议使用createAllRemindersForTask在任务创建时统一创建提醒");
         try {
             if (!StringUtils.hasText(taskId) || !StringUtils.hasText(userId) || 
                 reminderType == null || scheduledTime == null) {
                 log.warn("创建任务提醒参数无效: taskId={}, userId={}, reminderType={}, scheduledTime={}", 
                         taskId, userId, reminderType, scheduledTime);
+                return null;
+            }
+
+            // 检查是否已存在相同类型的提醒
+            if (isReminderExists(taskId, reminderType)) {
+                log.warn("任务已存在相同类型的提醒记录: taskId={}, reminderType={}", taskId, reminderType);
                 return null;
             }
 

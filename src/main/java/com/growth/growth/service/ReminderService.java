@@ -22,14 +22,15 @@ public interface ReminderService {
     String createTaskReminder(String taskId, String userId, Integer reminderType, Date scheduledTime);
 
     /**
-     * 批量创建任务提醒（任务创建时一次性创建所有提醒）
+     * 链式创建下一个提醒（由延迟消息触发）
      * @param taskId 任务ID
      * @param userId 用户ID
+     * @param reminderStage 提醒阶段
      * @param giftLevel 成长礼等级
      * @param expireTime 过期时间
-     * @return 创建的提醒记录数量
+     * @return 是否创建成功
      */
-    int createAllRemindersForTask(String taskId, String userId, Integer giftLevel, Date expireTime);
+    boolean createNextChainedReminder(String taskId, String userId, Integer reminderStage, Integer giftLevel, Date expireTime);
 
     /**
      * 发送即时提醒（升级后立即提醒）
@@ -163,6 +164,13 @@ public interface ReminderService {
      * @return 处理的提醒数量
      */
     int processPendingReminders();
+
+    /**
+     * 处理待发送提醒（基于已存在的提醒记录，推荐使用）
+     * 这个方法应该被调度任务调用，而不是在消费延迟消息时创建新的提醒记录
+     * @return 处理的提醒数量
+     */
+    int processPendingRemindersForSchedule();
 
     /**
      * 根据任务ID获取提醒记录

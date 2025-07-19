@@ -1,153 +1,139 @@
 package com.growth.growth.consumer;
 
-import com.alibaba.fastjson2.JSON;
-import com.growth.growth.service.GrowthGiftTaskService;
-import com.growth.growth.service.ReminderService;
-import com.growth.growth.model.dto.ChainedReminderResult;
+import com.alibaba.fastjson.JSON;
 import com.growth.growth.model.dto.ChainedReminderMessage;
+import com.growth.growth.model.po.GrowthGiftTask;
+import com.growth.growth.service.GrowthGiftTaskService;
+import com.growth.growth.service.NotificationService;
+import com.growth.growth.service.ReminderScheduleService;
+import com.growth.growth.config.GrowthMQConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.util.Date;
-
 /**
- * 链式延迟提醒消息消费者
- * 负责处理成长礼的延迟提醒消息链，根据任务状态决定是否继续发送下一条延迟消息
+ * 链式提醒消息消费者
+ * 负责处理延迟提醒消息并发送下一阶段的提醒
  * @author JavaKing   VX： king_987_122
  */
 @Slf4j
 @Component
 @RocketMQMessageListener(
-    topic = "GROWTH_GIFT_REMINDER_TOPIC",
+    topic = GrowthMQConfig.Topics.REMINDER_SCHEDULE,
     consumerGroup = "chained-reminder-consumer-group"
 )
-public class ChainedReminderConsumer implements RocketMQListener<String> {
+public class ChainedReminderConsumer implements RocketMQListener<ChainedReminderMessage> {
 
     @Autowired
     private GrowthGiftTaskService growthGiftTaskService;
 
     @Autowired
-    private ReminderService reminderService;
+    private NotificationService notificationService;
+
+    @Autowired
+    private ReminderScheduleService reminderScheduleService;
 
     @Override
-    public void onMessage(String message) {
+    public void onMessage(ChainedReminderMessage message) {
         log.info("收到链式延迟提醒消息: {}", message);
         
         try {
-            // 解析消息体
-            ChainedReminderMessage reminderMessage = JSON.parseObject(message, ChainedReminderMessage.class);
-            if (reminderMessage == null) {
-                log.warn("解析链式提醒消息失败: {}", message);
+            if (message == null) {
+                log.warn("链式提醒消息为空");
                 return;
             }
             
-            String taskId = reminderMessage.getTaskId();
-            Integer reminderStage = reminderMessage.getReminderStage();
+            String taskId = message.getTaskId();
+            Integer reminderStage = message.getReminderStage();
+            String userId = message.getUserId();
+            Integer giftLevel = message.getGiftLevel();
             
-            if (taskId == null || reminderStage == null) {
-                log.warn("链式提醒消息缺少必要字段: taskId={}, reminderStage={}", taskId, reminderStage);
+            if (taskId == null || reminderStage == null || userId == null || giftLevel == null) {
+                log.warn("链式提醒消息参数不全: taskId={}, reminderStage={}, userId={}, giftLevel={}", 
+                    taskId, reminderStage, userId, giftLevel);
                 return;
             }
-            
-            log.info("开始处理任务{}的第{}阶段提醒", taskId, reminderStage);
-            
-            // 处理链式延迟消息
-            ChainedReminderResult result = 
-                growthGiftTaskService.processChainedReminderMessage(taskId, reminderStage);
-            
-            if (!result.isSuccess()) {
-                log.error("处理任务{}的第{}阶段提醒失败: {}", taskId, reminderStage, result.getMessage());
+
+            // 1. 检查任务状态
+            if (!shouldProcessReminder(taskId)) {
+                log.info("任务不需要处理提醒: taskId={}, reminderStage={}", taskId, reminderStage);
                 return;
             }
+
+            // 2. 发送当前阶段的提醒通知
+            boolean reminderSent = sendCurrentStageReminder(taskId, reminderStage, userId, giftLevel);
             
-            // 根据处理结果决定后续操作
-            if (result.isShouldSendReminder()) {
-                // 发送当前阶段的提醒消息
-                boolean sent = sendReminderNotification(taskId, reminderStage, reminderMessage);
-                if (sent) {
-                    log.info("任务{}的第{}阶段提醒消息发送成功", taskId, reminderStage);
-                } else {
-                    log.warn("任务{}的第{}阶段提醒消息发送失败", taskId, reminderStage);
-                }
-            } else {
-                log.info("任务{}的第{}阶段无需发送提醒消息: {}", taskId, reminderStage, result.getMessage());
-            }
-            
-            // 判断是否需要继续链式提醒
-            if (result.isShouldContinueChain() && result.getNextStage() != null) {
-                // 发送下一阶段的延迟消息
-                boolean nextSent = growthGiftTaskService.sendNextChainedReminderMessage(taskId, result.getNextStage());
-                if (nextSent) {
-                    log.info("任务{}的第{}阶段延迟消息发送成功", taskId, result.getNextStage());
-                } else {
-                    log.warn("任务{}的第{}阶段延迟消息发送失败", taskId, result.getNextStage());
-                }
-            } else {
-                log.info("任务{}的链式提醒结束，状态: {}", taskId, result.getTaskStatus());
+            // 3. 发送下一阶段的延迟消息
+            if (reminderSent) {
+                boolean nextStageSent = reminderScheduleService.sendNextStageReminder(taskId, userId, reminderStage, giftLevel);
+                log.info("处理链式提醒完成: taskId={}, stage={}, reminderSent={}, nextStageSent={}", 
+                    taskId, reminderStage, reminderSent, nextStageSent);
             }
             
         } catch (Exception e) {
-            log.error("处理链式延迟提醒消息异常: {}", e.getMessage(), e);
-            // 这里可以考虑重试机制或者发送到死信队列
-            throw e; // 让RocketMQ进行重试
+            log.error("处理链式延迟提醒消息失败: {}", message, e);
         }
     }
 
     /**
-     * 发送提醒通知
-     * @param taskId 任务ID
-     * @param reminderStage 提醒阶段
-     * @param reminderMessage 原始消息
-     * @return 是否发送成功
+     * 检查任务是否应该处理提醒
      */
-    private boolean sendReminderNotification(String taskId, Integer reminderStage, ChainedReminderMessage reminderMessage) {
+    private boolean shouldProcessReminder(String taskId) {
         try {
-            String userId = reminderMessage.getUserId();
-            Integer giftLevel = reminderMessage.getGiftLevel();
-            
-            // 根据提醒阶段生成不同的提醒内容
-            String reminderContent = generateReminderContent(reminderStage, giftLevel);
-            
-            // 创建提醒记录并发送即时提醒
-            Date scheduledTime = new Date(); // 立即发送
-            String reminderId = reminderService.createTaskReminder(taskId, userId, reminderStage, scheduledTime);
-            
-            if (reminderId != null) {
-                // 发送提醒
-                return reminderService.sendReminder(reminderId);
+            GrowthGiftTask task = growthGiftTaskService.getTaskById(taskId);
+            if (task == null) {
+                log.warn("任务不存在: taskId={}", taskId);
+                return false;
             }
-            
-            return false;
-            
+
+            // 检查任务状态
+            if (task.getTaskStatus() != 0) { // 0-待领取
+                log.info("任务已完成或过期，跳过提醒: taskId={}, status={}", taskId, task.getTaskStatus());
+                return false;
+            }
+
+            // 检查是否过期
+            if (task.getExpireTime() != null && task.getExpireTime().before(new java.util.Date())) {
+                log.info("任务已过期，跳过提醒: taskId={}, expireTime={}", taskId, task.getExpireTime());
+                return false;
+            }
+
+            return true;
+
         } catch (Exception e) {
-            log.error("发送任务{}的提醒通知失败: {}", taskId, e.getMessage(), e);
+            log.error("检查任务状态失败: taskId={}", taskId, e);
             return false;
         }
     }
 
     /**
-     * 根据提醒阶段生成提醒内容
-     * @param reminderStage 提醒阶段
-     * @param giftLevel 成长礼等级
-     * @return 提醒内容
+     * 发送当前阶段的提醒通知
      */
-    private String generateReminderContent(Integer reminderStage, Integer giftLevel) {
-        switch (reminderStage) {
-            case 0:
-                return String.format("恭喜您升级到Lv.%d！您的专属成长礼已准备好，快来领取吧！", giftLevel);
-            case 1:
-                return String.format("您的Lv.%d成长礼还未领取，礼包内容丰富，不要错过哦！", giftLevel);
-            case 2:
-                return String.format("提醒：您的Lv.%d成长礼即将过期，请尽快领取！", giftLevel);
-            case 3:
-                return String.format("最后提醒：您的Lv.%d成长礼还有2天过期，请及时领取！", giftLevel);
-            case 4:
-                return String.format("紧急提醒：您的Lv.%d成长礼明天就要过期了，千万别错过！", giftLevel);
-            default:
-                return String.format("您有Lv.%d的成长礼待领取", giftLevel);
+    private boolean sendCurrentStageReminder(String taskId, Integer reminderStage, String userId, Integer giftLevel) {
+        try {
+            GrowthGiftTask task = growthGiftTaskService.getTaskById(taskId);
+            if (task == null) {
+                log.warn("任务不存在，无法发送提醒: taskId={}", taskId);
+                return false;
+            }
+
+            // 发送提醒通知
+            boolean sent = notificationService.sendGiftReminderNotification(
+                userId, giftLevel, reminderStage, task.getExpireTime());
+
+            if (sent) {
+                log.info("发送提醒通知成功: taskId={}, userId={}, stage={}", taskId, userId, reminderStage);
+            } else {
+                log.warn("发送提醒通知失败: taskId={}, userId={}, stage={}", taskId, userId, reminderStage);
+            }
+
+            return sent;
+
+        } catch (Exception e) {
+            log.error("发送提醒通知异常: taskId={}, stage={}", taskId, reminderStage, e);
+            return false;
         }
     }
 } 

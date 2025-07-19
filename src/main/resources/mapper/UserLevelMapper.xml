@@ -6,17 +6,25 @@
         <id column="id" property="id" />
         <result column="user_id" property="userId" />
         <result column="current_level" property="currentLevel" />
+        <result column="level_name" property="levelName" />
         <result column="total_points" property="totalPoints" />
         <result column="current_month_points" property="currentMonthPoints" />
+        <result column="level_points" property="levelPoints" />
+        <result column="next_level_points" property="nextLevelPoints" />
+        <result column="level_benefits" property="levelBenefits" />
+        <result column="level_achieve_time" property="levelAchieveTime" />
         <result column="last_upgrade_time" property="lastUpgradeTime" />
+        <result column="last_update_time" property="lastUpdateTime" />
         <result column="status" property="status" />
         <result column="create_time" property="createTime" />
         <result column="update_time" property="updateTime" />
+        <result column="version" property="version" />
     </resultMap>
     
     <sql id="Base_Column_List">
-        id, user_id, current_level, total_points, current_month_points, 
-        last_upgrade_time, status, create_time, update_time
+        id, user_id, current_level, level_name, total_points, current_month_points, 
+        level_points, next_level_points, level_benefits, level_achieve_time,
+        last_upgrade_time, last_update_time, status, create_time, update_time, version
     </sql>
 
     <!-- ==================== 分表操作SQL ====================  -->
@@ -32,28 +40,38 @@
     <!-- 向指定分片表插入用户等级记录 -->
     <insert id="insertIntoShard">
         INSERT INTO ${tableName} (
-            id, user_id, current_level, total_points, current_month_points,
-            last_upgrade_time, status, create_time, update_time
+            id, user_id, current_level, level_name, total_points, current_month_points,
+            level_points, next_level_points, level_benefits, level_achieve_time,
+            last_upgrade_time, last_update_time, status, create_time, update_time, version
         ) VALUES (
-            #{userLevel.id}, #{userLevel.userId}, #{userLevel.currentLevel}, 
-            #{userLevel.totalPoints}, #{userLevel.currentMonthPoints}, 
-            #{userLevel.lastUpgradeTime}, #{userLevel.status}, 
-            #{userLevel.createTime}, #{userLevel.updateTime}
+            #{userLevel.id}, #{userLevel.userId}, #{userLevel.currentLevel}, #{userLevel.levelName},
+            #{userLevel.totalPoints}, #{userLevel.currentMonthPoints}, #{userLevel.levelPoints},
+            #{userLevel.nextLevelPoints}, #{userLevel.levelBenefits}, #{userLevel.levelAchieveTime},
+            #{userLevel.lastUpgradeTime}, #{userLevel.lastUpdateTime}, #{userLevel.status}, 
+            #{userLevel.createTime}, #{userLevel.updateTime}, #{userLevel.version}
         )
     </insert>
 
-    <!-- 从指定分片表更新用户等级 -->
+    <!-- 从指定分片表更新用户等级（使用乐观锁） -->
     <update id="updateByUserIdInShard">
         UPDATE ${tableName}
         <set>
             <if test="userLevel.currentLevel != null">current_level = #{userLevel.currentLevel},</if>
+            <if test="userLevel.levelName != null">level_name = #{userLevel.levelName},</if>
             <if test="userLevel.totalPoints != null">total_points = #{userLevel.totalPoints},</if>
             <if test="userLevel.currentMonthPoints != null">current_month_points = #{userLevel.currentMonthPoints},</if>
+            <if test="userLevel.levelPoints != null">level_points = #{userLevel.levelPoints},</if>
+            <if test="userLevel.nextLevelPoints != null">next_level_points = #{userLevel.nextLevelPoints},</if>
+            <if test="userLevel.levelBenefits != null">level_benefits = #{userLevel.levelBenefits},</if>
+            <if test="userLevel.levelAchieveTime != null">level_achieve_time = #{userLevel.levelAchieveTime},</if>
             <if test="userLevel.lastUpgradeTime != null">last_upgrade_time = #{userLevel.lastUpgradeTime},</if>
+            <if test="userLevel.lastUpdateTime != null">last_update_time = #{userLevel.lastUpdateTime},</if>
             <if test="userLevel.status != null">status = #{userLevel.status},</if>
             <if test="userLevel.updateTime != null">update_time = #{userLevel.updateTime},</if>
+            version = version + 1
         </set>
-        WHERE user_id = #{userLevel.userId}
+        WHERE user_id = #{userLevel.userId} 
+        AND version = #{userLevel.version}
     </update>
 
     <!-- 从指定分片表删除用户等级记录 -->

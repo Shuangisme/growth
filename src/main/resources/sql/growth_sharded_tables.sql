@@ -211,3 +211,24 @@ ALTER TABLE reminder_record_14 COMMENT='提醒记录表 - 分片14';
 
 CREATE TABLE IF NOT EXISTS reminder_record_15 LIKE reminder_record_0;
 ALTER TABLE reminder_record_15 COMMENT='提醒记录表 - 分片15'; 
+
+-- ==================== 数据库升级脚本 ====================
+-- 为支持乐观锁，添加version字段到所有user_level分片表
+
+-- 为user_level_0到user_level_15添加version字段
+ALTER TABLE user_level_0 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_1 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_2 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_3 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_4 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_5 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_6 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_7 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_8 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_9 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_10 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_11 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_12 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_13 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_14 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）';
+ALTER TABLE user_level_15 ADD COLUMN version INT NOT NULL DEFAULT 1 COMMENT '版本号（乐观锁）'; 

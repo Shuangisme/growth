@@ -23,10 +23,8 @@ public class GrowthMQConfig {
      * 消息主题定义
      */
     public static class Topics {
-        /** 成长值变更（Canal监听） */
-        public static final String POINTS_GROWTH_CHANGE = "POINTS_GROWTH_CHANGE";
-        
-        /** 用户升级事件 */
+
+        /** 用户升级事件,通知优惠券等服务进行发放*/
         public static final String GROWTH_UPGRADE = "GROWTH_UPGRADE";
         
         /** 提醒调度事件（延迟消息） */
@@ -37,22 +35,7 @@ public class GrowthMQConfig {
         
         /** 成长礼领取事件 */
         public static final String GIFT_RECEIVE = "growth_gift_receive";
-        
-        /** 通知发送主题（对接通知服务） */
-        public static final String NOTIFICATION_SEND = "NOTIFICATION_SEND";
-        
-        /** 优惠券发放主题（对接优惠券服务） */
-        public static final String COUPON_ISSUE = "COUPON_ISSUE";
 
-        /**
-         * 用户升级奖励Topic
-         */
-        public static final String UPGRADE_REWARD = "growth_upgrade_reward";
-        
-        /**
-         * 积分变更监听Topic（用于Canal数据同步）
-         */
-        public static final String POINTS_CHANGE = "growth_points_change";
     }
 
     /**

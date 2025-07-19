@@ -87,6 +87,11 @@ public class UserLevel {
     private Date updateTime;
 
     /**
+     * 版本号（乐观锁）
+     */
+    private Integer version;
+
+    /**
      * 用户状态枚举
      */
     public enum UserStatus {

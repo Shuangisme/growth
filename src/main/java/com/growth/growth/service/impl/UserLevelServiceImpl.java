@@ -91,11 +91,20 @@ public class UserLevelServiceImpl implements UserLevelService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public boolean updateUserLevel(UserLevel userLevel) {
         try {
             if (userLevel.getLastUpdateTime() == null) {
                 userLevel.setLastUpdateTime(new Date());
+            }
+            
+            if (userLevel.getUpdateTime() == null) {
+                userLevel.setUpdateTime(new Date());
+            }
+            
+            // 检查version字段是否存在，乐观锁必需
+            if (userLevel.getVersion() == null) {
+                log.warn("Version字段为空，可能存在并发问题: userId={}", userLevel.getUserId());
+                userLevel.setVersion(1); // 设置默认版本号
             }
             
             String tableName = "user_level_" + Math.abs(userLevel.getUserId().hashCode() % 16);
@@ -104,11 +113,15 @@ public class UserLevelServiceImpl implements UserLevelService {
             if (result > 0) {
                 // 刷新缓存
                 refreshUserLevelCache(userLevel.getUserId());
-                log.info("更新用户等级记录成功: userId={}, level={}", 
-                    userLevel.getUserId(), userLevel.getCurrentLevel());
+                log.info("使用乐观锁更新用户等级记录成功: userId={}, level={}, version={}", 
+                    userLevel.getUserId(), userLevel.getCurrentLevel(), userLevel.getVersion());
+                return true;
+            } else {
+                // 乐观锁冲突或记录不存在
+                log.warn("乐观锁更新失败，可能存在并发冲突: userId={}, version={}", 
+                    userLevel.getUserId(), userLevel.getVersion());
+                return false;
             }
-            
-            return result > 0;
             
         } catch (Exception e) {
             log.error("更新用户等级记录失败: userLevel={}", userLevel, e);
@@ -275,6 +288,8 @@ public class UserLevelServiceImpl implements UserLevelService {
             userLevel.setLevelBenefits((String) levelInfo.get("giftConfig"));
             userLevel.setLevelAchieveTime(new Date());
             userLevel.setCreateTime(new Date());
+            userLevel.setUpdateTime(new Date());
+            userLevel.setVersion(1); // 初始化版本号
             
             String tableName = "user_level_" + Math.abs(userId.hashCode() % 16);
             userLevelMapper.insertIntoShard(tableName, userLevel);

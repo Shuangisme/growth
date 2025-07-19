@@ -143,9 +143,6 @@ public class GiftReceiveConsumer implements RocketMQListener<String> {
                 return;
             }
             
-            // 2. 解析并撤销后续延迟消息
-            cancelDelayedMessages(receiveMessage);
-            
             // 3. 取消任务的所有提醒
             boolean cancelResult = reminderService.cancelTaskReminders(taskId);
             if (cancelResult) {
@@ -214,24 +211,5 @@ public class GiftReceiveConsumer implements RocketMQListener<String> {
             return false;
         }
     }
-    
-    /**
-     * 撤销延迟消息
-     */
-    private void cancelDelayedMessages(GiftReceiveMessage receiveMessage) {
-        List<String> messageIdsToCancel = receiveMessage.getMessageIdsToCancel();
-        
-        if (CollectionUtils.isEmpty(messageIdsToCancel)) {
-            log.info("没有需要撤销的延迟消息，任务ID: {}", receiveMessage.getTaskId());
-            return;
-        }
-        
-        log.info("收到延迟消息撤销请求，任务ID: {}, 消息数量: {}，注意：RocketMQ不支持取消延迟消息", 
-                receiveMessage.getTaskId(), messageIdsToCancel.size());
-        
-        // 注意：RocketMQ本身不支持取消延迟消息
-        // 这里记录日志，实际的延迟消息会在消费时检查任务状态自动停止
-        log.info("RocketMQ不支持取消延迟消息，后续链式消息会在消费时检查任务状态自动停止: taskId={}", 
-                receiveMessage.getTaskId());
-    }
+
 } 
