@@ -26,11 +26,13 @@ public class ReminderRecord {
      */
     private String userId;
 
-    /**
-     * 提醒类型：1-立即，2-3天后，3-7天后，4-15天后，5-25天后
-     */
+
     private Integer reminderType;
 
+    /**
+     * 0，7
+     */
+    private Integer reminderStage;
     /**
      * 提醒渠道：1-站内信，2-推送，3-短信
      */

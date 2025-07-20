@@ -78,7 +78,7 @@ public class ReminderServiceImpl implements ReminderService {
             ReminderRecord.ReminderType reminderType = getReminderTypeByStage(reminderStage);
             ReminderRecord.ReminderChannel reminderChannel = getReminderChannelByStage(reminderStage);
             
-            String reminderId = createReminderRecord(taskId, userId, reminderType, reminderChannel, reminderTime);
+            String reminderId = createReminderRecord(taskId, userId, reminderStage, reminderType, reminderChannel, reminderTime);
             
                 if (StringUtils.hasText(reminderId)) {
                 log.info("创建链式提醒成功: taskId={}, userId={}, stage={}, reminderTime={}", 
@@ -267,7 +267,8 @@ public class ReminderServiceImpl implements ReminderService {
     /**
      * 创建提醒记录
      */
-    private String createReminderRecord(String taskId, String userId, 
+    private String createReminderRecord(String taskId, String userId,
+                                       int reminderStage,
                                        ReminderRecord.ReminderType type,
                                        ReminderRecord.ReminderChannel channel,
                                        Date reminderTime) {
@@ -281,6 +282,7 @@ public class ReminderServiceImpl implements ReminderService {
             record.setUserId(userId);
             record.setReminderType(type.getCode());
             record.setReminderChannel(channel.getCode());
+            record.setReminderStage(reminderStage);
             record.setReminderStatus(ReminderRecord.ReminderStatus.PENDING.getCode());
             record.setRemindTime(reminderTime);
             record.setCreateTime(currentTime);
