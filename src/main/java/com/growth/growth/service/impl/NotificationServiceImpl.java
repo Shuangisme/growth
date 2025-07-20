@@ -55,49 +55,12 @@ public class NotificationServiceImpl implements NotificationService {
         }
     }
 
-    @Override
-    public boolean sendGiftExpirationWarning(String userId, Integer giftLevel, Date expireTime) {
-        try {
-            long daysLeft = TimeUnit.MILLISECONDS.toDays(expireTime.getTime() - System.currentTimeMillis());
-            String content = String.format("紧急提醒：您的Lv.%d成长礼还有%d天过期，请尽快领取！", giftLevel, daysLeft);
-            
-            // 过期警告使用推送+短信双重通知
-            boolean pushSent = sendNotificationByChannel(userId, content, 2);
-            boolean smsSent = sendNotificationByChannel(userId, content, 3);
-            
-            log.info("发送成长礼过期警告: userId={}, level={}, daysLeft={}, 推送={}, 短信={}", 
-                userId, giftLevel, daysLeft, pushSent, smsSent);
-            
-            return pushSent || smsSent;
-            
-        } catch (Exception e) {
-            log.error("发送成长礼过期警告失败: userId={}, level={}", userId, giftLevel, e);
-            return false;
-        }
-    }
-
-    @Override
-    public boolean sendGiftReceiveConfirmation(String userId, Integer giftLevel, Date receiveTime) {
-        try {
-            String content = String.format("恭喜您成功领取Lv.%d成长礼！奖励已发放到您的账户中。", giftLevel);
-            
-            boolean sent = sendNotificationByChannel(userId, content, 1); // 使用站内信
-            
-            log.info("发送成长礼领取确认: userId={}, level={}, sent={}", userId, giftLevel, sent);
-            
-            return sent;
-            
-        } catch (Exception e) {
-            log.error("发送成长礼领取确认失败: userId={}, level={}", userId, giftLevel, e);
-            return false;
-        }
-    }
 
     @Override
     public String generateReminderContent(String userId, Integer giftLevel, Integer reminderStage, Date expireTime) {
         try {
             long daysLeft = TimeUnit.MILLISECONDS.toDays(expireTime.getTime() - System.currentTimeMillis());
-            
+
             switch (reminderStage) {
                 case 0:
                     return String.format("恭喜您升级到Lv.%d！您的专属成长礼已准备好，快来领取吧！", giftLevel);
@@ -112,7 +75,7 @@ public class NotificationServiceImpl implements NotificationService {
                 default:
                     return String.format("您有Lv.%d的成长礼待领取", giftLevel);
             }
-            
+
         } catch (Exception e) {
             log.error("生成提醒内容失败: userId={}, level={}, stage={}", userId, giftLevel, reminderStage, e);
             return String.format("您有Lv.%d的成长礼待领取", giftLevel);

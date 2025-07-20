@@ -129,7 +129,7 @@
         <include refid="Base_Column_List" />
         FROM ${tableName}
         WHERE user_id = #{userId}
-        AND status = #{status}
+            AND status = #{status}
         ORDER BY remind_time DESC
     </select>
 
@@ -139,7 +139,7 @@
         <include refid="Base_Column_List" />
         FROM ${tableName}
         WHERE task_id = #{taskId}
-        AND status = #{status}
+                AND status = #{status}
         ORDER BY remind_time ASC
     </select>
 

@@ -74,7 +74,7 @@ public interface ReminderRecordMapper {
                                   @Param("taskId") String taskId,
                                   @Param("cancelStatus") Integer cancelStatus,
                                   @Param("updateTime") Date updateTime);
-
+    
     /**
      * 从指定分片表查询待发送的提醒记录
      * @param tableName 分片表名
@@ -98,13 +98,6 @@ public interface ReminderRecordMapper {
                                      @Param("expiredBefore") Date expiredBefore);
 
     // ==================== 其他查询方法 ====================
-
-    /**
-     * 根据ID查询提醒记录（自动跨分片查找）
-     * @param id 提醒记录ID
-     * @return 提醒记录
-     */
-    ReminderRecord selectById(@Param("id") String id);
 
     /**
      * 从指定分片表根据用户ID和状态查询提醒记录
@@ -136,7 +129,7 @@ public interface ReminderRecordMapper {
      */
     List<ReminderRecord> selectFailedRemindersFromShard(@Param("tableName") String tableName,
                                                         @Param("limit") int limit);
-
+    
     /**
      * 统计指定分片表中用户的提醒记录数量
      * @param tableName 分片表名
@@ -157,7 +150,7 @@ public interface ReminderRecordMapper {
                                         @Param("status") Integer status);
 
     // ==================== 新增：补偿逻辑相关方法 ====================
-    
+
     /**
      * 从指定分片表查询过期的提醒记录
      * @param tableName 分片表名
@@ -192,6 +185,6 @@ public interface ReminderRecordMapper {
      */
     int updateReminderStatusInShard(@Param("tableName") String tableName,
                                    @Param("reminderId") String reminderId,
-                                   @Param("status") Integer status,
-                                   @Param("updateTime") Date updateTime);
+                    @Param("status") Integer status, 
+                    @Param("updateTime") Date updateTime);
 } 

@@ -11,12 +11,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import com.growth.growth.model.po.ReminderRecord;
-import com.growth.growth.util.ShardingUtil;
-import org.apache.commons.collections4.CollectionUtils;
 
 /**
  * 提醒调度服务实现类
@@ -215,273 +214,127 @@ public class ReminderScheduleServiceImpl implements ReminderScheduleService {
 
     @Override
     public Integer getNextStage(Integer currentStage) {
-        if (currentStage == null || currentStage < 0 || currentStage >= 4) {
-            return null;
-        }
-        return currentStage + 1;
-    }
-
-    @Override
-    public int compensateLostReminders() {
-        try {
-            log.info("开始扫描并补偿丢失的提醒消息（多线程版）");
-
-            int totalCompensated = 0;
-            
-            // 改为调用多线程版本，由ReminderCompensationTask实现
-            // 这里保持单线程版本用于手动调用或小规模补偿
-            for (int dbIndex = 0; dbIndex < ShardingUtil.DATABASE_COUNT; dbIndex++) {
-                try {
-                    int compensated = compensateLostRemindersForDatabase(dbIndex);
-                    totalCompensated += compensated;
-                } catch (Exception e) {
-                    log.error("补偿数据库{}的提醒失败: dbIndex={}", dbIndex, e);
-                }
-            }
-
-            log.info("扫描并补偿丢失的提醒消息完成，补偿数量: {}", totalCompensated);
-            return totalCompensated;
-
-        } catch (Exception e) {
-            log.error("扫描并补偿丢失的提醒消息失败", e);
-            return 0;
+        switch (currentStage) {
+            case 0: return 1;
+            case 1: return 2;
+            case 2: return 3;
+            case 3: return 4;
+            case 4: return null;
+            default: return null;
         }
     }
-
 
     // ==================== 新增：分库处理方法实现 ====================
     
     @Override
     public int compensateLostRemindersForDatabase(int dbIndex) {
         try {
-            if (!ShardingUtil.isValidDatabaseIndex(dbIndex)) {
+            // 参数验证
+            if (dbIndex < 0 || dbIndex >= 128) {
                 log.warn("数据库索引无效: dbIndex={}", dbIndex);
                 return 0;
             }
             
-            log.debug("开始补偿数据库{}的丢失提醒消息: dbIndex={}", dbIndex, dbIndex);
+            log.info("开始补偿数据库{}的丢失提醒", dbIndex);
             
-            int compensatedCount = 0;
+            int totalCompensated = 0;
             Date currentTime = new Date();
             Date oneDayAgo = new Date(currentTime.getTime() - 24 * 60 * 60 * 1000L);
             
-            // 获取该数据库的所有提醒记录表
-            String[] tableNames = ShardingUtil.getReminderRecordTableNamesForDatabase(dbIndex);
-            
-            for (String tableName : tableNames) {
+            // 遍历该数据库下的8个表
+            for (int tableIndex = 0; tableIndex < 8; tableIndex++) {
+                String tableName = String.format("reminder_record_%03d_%d", dbIndex, tableIndex);
+                
                 try {
-                    // 1. 查询过期的待发送提醒（提醒时间已过但状态仍为PENDING）
+                    // 1. 查询该表中过期的待发送提醒
                     List<ReminderRecord> overdueReminders = reminderService.getOverdueRemindersFromTable(
                         tableName, oneDayAgo, currentTime);
                     
-
+                    if (overdueReminders == null || overdueReminders.isEmpty()) {
+                        log.debug("表{}没有过期的待发送提醒", tableName);
+                        continue;
+                    }
                     
                     log.info("表{}发现{}条过期提醒，开始补偿", tableName, overdueReminders.size());
                     
-                    // 2. 逐条处理过期提醒
+                    // 2. 处理每个过期提醒
                     for (ReminderRecord reminder : overdueReminders) {
                         try {
-                            if (processOverdueReminder(reminder, currentTime)) {
-                                compensatedCount++;
+                            // 检查提醒状态，只处理待发送状态的提醒
+                            if (reminder.getReminderStatus() != 0) { // 0-待发送
+                                log.debug("跳过非待发送状态的提醒: reminderId={}, status={}", 
+                                    reminder.getId(), reminder.getReminderStatus());
+                                continue;
                             }
-                        } catch (Exception e) {
-                            log.error("处理过期提醒失败: reminderId={}, tableName={}", 
-                                reminder.getId(), tableName, e);
-                        }
-                    }
-                    
-                } catch (Exception e) {
-                    log.error("补偿表{}的提醒失败: tableName={}", tableName, e);
-                }
-            }
-            
-            log.debug("完成补偿数据库{}的丢失提醒消息: dbIndex={}, 补偿数量={}", dbIndex, compensatedCount);
-            return compensatedCount;
-            
-        } catch (Exception e) {
-            log.error("补偿数据库{}提醒消息异常: dbIndex={}", dbIndex, e);
-            return 0;
-        }
-    }
-
-    @Override
-    public int sendUrgentRemindersForDatabase(int dbIndex) {
-        try {
-            if (!ShardingUtil.isValidDatabaseIndex(dbIndex)) {
-                log.warn("数据库索引无效: dbIndex={}", dbIndex);
-                return 0;
-            }
-            
-            log.debug("开始发送数据库{}的紧急提醒: dbIndex={}", dbIndex, dbIndex);
-            
-            int sentCount = 0;
-            Date currentTime = new Date();
-            Date twoDaysLater = new Date(currentTime.getTime() + 2 * 24 * 60 * 60 * 1000L);
-            
-            // 获取该数据库的所有成长礼任务表
-            String[] tableNames = ShardingUtil.getGiftTaskTableNamesForDatabase(dbIndex);
-            
-            for (String tableName : tableNames) {
-                try {
-                    // 1. 查询2天内即将过期的未完成任务
-                    List<GrowthGiftTask> expiringTasks = growthGiftTaskService.getExpiringTasksFromTable(
-                        tableName, currentTime, twoDaysLater);
-                    
-
-                    
-                    log.info("表{}发现{}个即将过期的任务，开始发送紧急提醒", tableName, expiringTasks.size());
-                    
-                    // 2. 为每个即将过期的任务发送紧急提醒
-                    for (GrowthGiftTask task : expiringTasks) {
-                        try {
-                            boolean sent = notificationService.sendGiftExpirationWarning(
-                                task.getUserId(), task.getGiftLevel(), task.getExpireTime());
+                            
+                            // 检查任务状态
+                            GrowthGiftTask task = growthGiftTaskService.getTaskById(reminder.getTaskId());
+                            if (task == null) {
+                                log.warn("任务不存在，标记提醒为失败: reminderId={}, taskId={}", 
+                                    reminder.getId(), reminder.getTaskId());
+                                reminderService.markReminderAsFailed(reminder.getId());
+                                continue;
+                            }
+                            
+                            // 如果任务已完成或过期，取消提醒
+                            if (task.getTaskStatus() != 0 || task.getExpireTime().before(currentTime)) {
+                                log.info("任务已完成或过期，取消提醒: reminderId={}, taskId={}, status={}", 
+                                    reminder.getId(), reminder.getTaskId(), task.getTaskStatus());
+                                reminderService.markReminderAsCancelled(reminder.getId(), currentTime);
+                                continue;
+                            }
+                            
+                            // 发送通知
+                            boolean sent = notificationService.sendUpgradeNotification(
+                                reminder.getUserId(), reminder.getReminderType(), 
+                                extractGiftLevelFromReminder(reminder), currentTime);
                             
                             if (sent) {
-                                sentCount++;
-                                log.debug("发送紧急提醒成功: taskId={}, userId={}, tableName={}", 
-                                    task.getTaskId(), task.getUserId(), tableName);
+                                reminderService.markReminderAsSent(reminder.getId(), currentTime);
+                                totalCompensated++;
+                                log.info("补偿提醒发送成功: reminderId={}, userId={}", 
+                                    reminder.getId(), reminder.getUserId());
                             } else {
-                                log.warn("发送紧急提醒失败: taskId={}, userId={}, tableName={}", 
-                                    task.getTaskId(), task.getUserId(), tableName);
+                                reminderService.markReminderAsFailed(reminder.getId());
+                                log.warn("补偿提醒发送失败: reminderId={}, userId={}", 
+                                    reminder.getId(), reminder.getUserId());
                             }
                             
                         } catch (Exception e) {
-                            log.error("发送紧急提醒异常: taskId={}, tableName={}", task.getTaskId(), tableName, e);
+                            log.error("处理过期提醒异常: reminderId={}", reminder.getId(), e);
+                            try {
+                                reminderService.markReminderAsFailed(reminder.getId());
+                            } catch (Exception ex) {
+                                log.error("标记提醒失败状态异常: reminderId={}", reminder.getId(), ex);
+                            }
                         }
                     }
                     
                 } catch (Exception e) {
-                    log.error("发送表{}紧急提醒失败: tableName={}", tableName, e);
+                    log.error("处理表{}补偿异常: tableName={}", tableName, e);
                 }
             }
             
-            log.debug("完成发送数据库{}的紧急提醒: dbIndex={}, 发送数量={}", dbIndex, sentCount);
-            return sentCount;
+            log.info("数据库{}补偿完成，补偿数量: {}", dbIndex, totalCompensated);
+            return totalCompensated;
             
         } catch (Exception e) {
-            log.error("发送数据库{}紧急提醒异常: dbIndex={}", dbIndex, e);
+            log.error("补偿数据库{}丢失提醒异常: dbIndex={}", dbIndex, e);
             return 0;
         }
     }
 
-    @Override
-    public int countOverdueRemindersForDatabase(int dbIndex) {
-        try {
-            if (!ShardingUtil.isValidDatabaseIndex(dbIndex)) {
-                log.warn("数据库索引无效: dbIndex={}", dbIndex);
-                return 0;
-            }
-            
-            log.debug("开始统计数据库{}的过期提醒: dbIndex={}", dbIndex, dbIndex);
-            
-            int totalOverdue = 0;
-            Date currentTime = new Date();
-            
-            // 获取该数据库的所有提醒记录表
-            String[] tableNames = ShardingUtil.getReminderRecordTableNamesForDatabase(dbIndex);
-            
-            for (String tableName : tableNames) {
-                try {
-                    // 统计过期的待发送提醒数量
-                    int overdueCount = reminderService.countOverdueRemindersFromTable(tableName, currentTime);
-                    totalOverdue += overdueCount;
-                    
-                    if (overdueCount > 0) {
-                        log.debug("表{}有{}条过期提醒", tableName, overdueCount);
-                    }
-                    
-                } catch (Exception e) {
-                    log.error("统计表{}过期提醒失败: tableName={}", tableName, e);
-                }
-            }
-            
-            log.debug("完成统计数据库{}的过期提醒: dbIndex={}, 过期数量={}", dbIndex, totalOverdue);
-            return totalOverdue;
-            
-        } catch (Exception e) {
-            log.error("统计数据库{}过期提醒异常: dbIndex={}", dbIndex, e);
-            return 0;
-        }
-    }
 
-    /**
-     * 处理单个过期提醒
-     */
-    private boolean processOverdueReminder(ReminderRecord reminder, Date currentTime) {
-        try {
-            // 1. 检查对应的任务状态
-            if (!shouldContinueSchedule(reminder.getTaskId(), null)) {
-                // 任务已完成或过期，取消这个提醒
-                reminderService.markReminderAsCancelled(reminder.getId(), currentTime);
-                log.info("任务已完成或过期，取消提醒: taskId={}, reminderId={}", 
-                    reminder.getTaskId(), reminder.getId());
-                return true; // 算作处理成功
-            }
 
-            // 2. 检查提醒状态，只处理待发送状态的提醒
-            if (reminder.getReminderStatus() != ReminderRecord.ReminderStatus.PENDING.getCode()) {
-                log.debug("提醒状态不是待发送，跳过: reminderId={}, status={}", 
-                    reminder.getId(), reminder.getReminderStatus());
-                return false;
-            }
+    // ==================== 私有辅助方法 ====================
 
-            // 3. 检查是否确实过了提醒时间
-            if (reminder.getRemindTime() == null || reminder.getRemindTime().after(currentTime)) {
-                log.debug("提醒时间未到，跳过: reminderId={}, remindTime={}", 
-                    reminder.getId(), reminder.getRemindTime());
-                return false;
-            }
-
-            // 4. 补偿发送提醒
-            boolean sent = notificationService.sendGiftReminderNotification(
-                reminder.getUserId(), 
-                extractGiftLevelFromReminder(reminder), 
-                reminder.getReminderType(), 
-                extractExpireTimeFromTask(reminder.getTaskId()));
-
-            // 5. 更新提醒状态
-            if (sent) {
-                reminderService.markReminderAsSent(reminder.getId(), currentTime);
-                log.info("补偿发送提醒成功: reminderId={}, taskId={}, userId={}", 
-                    reminder.getId(), reminder.getTaskId(), reminder.getUserId());
-                return true;
-            } else {
-                reminderService.markReminderAsFailed(reminder.getId());
-                log.warn("补偿发送提醒失败: reminderId={}, taskId={}, userId={}", 
-                    reminder.getId(), reminder.getTaskId(), reminder.getUserId());
-                return false;
-            }
-
-        } catch (Exception e) {
-            log.error("处理过期提醒异常: reminderId={}", reminder.getId(), e);
-            return false;
-        }
-    }
-
-    /**
-     * 从提醒记录中提取成长礼等级（简单实现，实际可以从任务中获取）
-     */
     private Integer extractGiftLevelFromReminder(ReminderRecord reminder) {
-        try {
-            GrowthGiftTask task = growthGiftTaskService.getTaskById(reminder.getTaskId());
-            return task != null ? task.getGiftLevel() : 1;
-        } catch (Exception e) {
-            log.warn("提取成长礼等级失败: taskId={}", reminder.getTaskId(), e);
-            return 1; // 默认等级
-        }
+
+        GrowthGiftTask task = growthGiftTaskService.getTaskById(reminder.getTaskId());
+
+        return task.getGiftLevel();
+
     }
 
-    /**
-     * 从任务中提取过期时间
-     */
-    private Date extractExpireTimeFromTask(String taskId) {
-        try {
-            GrowthGiftTask task = growthGiftTaskService.getTaskById(taskId);
-            return task != null ? task.getExpireTime() : new Date();
-        } catch (Exception e) {
-            log.warn("提取任务过期时间失败: taskId={}", taskId, e);
-            return new Date(); // 默认当前时间
-        }
-    }
+
 } 

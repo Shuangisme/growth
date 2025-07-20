@@ -44,18 +44,13 @@ public class ConsumerManager {
      */
     private void initializeConsumers() {
         try {
-            // 注册提醒调度消费者
-            ReminderScheduleConsumer reminderScheduleConsumer = applicationContext.getBean(ReminderScheduleConsumer.class);
-            registerConsumer("ReminderScheduleConsumer", reminderScheduleConsumer);
-            
+
             // 注册成长礼领取消费者
             GiftReceiveConsumer giftReceiveConsumer = applicationContext.getBean(GiftReceiveConsumer.class);
             registerConsumer("GiftReceiveConsumer", giftReceiveConsumer);
-            
-            // 注册任务过期消费者
-            TaskExpireConsumer taskExpireConsumer = applicationContext.getBean(TaskExpireConsumer.class);
-            registerConsumer("TaskExpireConsumer", taskExpireConsumer);
-            
+            ChainedReminderConsumer consumer = applicationContext.getBean(ChainedReminderConsumer.class);
+            registerConsumer("ChainedReminderConsumer", consumer);
+
             log.info("所有消费者初始化完成");
             
         } catch (Exception e) {

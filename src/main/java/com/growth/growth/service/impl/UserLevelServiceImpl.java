@@ -271,7 +271,6 @@ public class UserLevelServiceImpl implements UserLevelService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void createUserLevel(String userId, Integer totalPoints) {
         try {
             // 计算初始等级
@@ -289,7 +288,7 @@ public class UserLevelServiceImpl implements UserLevelService {
             userLevel.setLevelAchieveTime(new Date());
             userLevel.setCreateTime(new Date());
             userLevel.setUpdateTime(new Date());
-            userLevel.setVersion(1); // 初始化版本号
+            userLevel.setVersion(1L); // 初始化版本号
             
             String tableName = ShardingUtil.getUserLevelTableName(userId);
             userLevelMapper.insertIntoShard(tableName, userLevel);

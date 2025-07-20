@@ -6,7 +6,6 @@ import org.apache.ibatis.annotations.Param;
 
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 成长礼任务Mapper接口（已清理，只保留实际使用的方法）
@@ -123,87 +122,6 @@ public interface GrowthGiftTaskMapper {
      * @return 任务数量
      */
     long countByStatusFromShard(@Param("tableName") String tableName, @Param("status") Integer status);
-
-    // ==================== 跨分片聚合方法 ====================
-    
-    /**
-     * 根据主键查询任务（自动查找分片）
-     * @param taskId 任务ID
-     * @return 任务对象
-     */
-    GrowthGiftTask selectByPrimaryKey(@Param("taskId") String taskId);
-
-    /**
-     * 根据主键选择性更新任务（自动查找分片）
-     * @param task 任务对象
-     * @return 影响行数
-     */
-    int updateByPrimaryKeySelective(GrowthGiftTask task);
-
-    /**
-     * 根据状态统计任务数量（跨所有分片聚合）
-     * @param status 任务状态
-     * @return 任务数量
-     */
-    long countByStatus(@Param("status") Integer status);
-
-    /**
-     * 根据用户ID统计任务数量（跨分片聚合）
-     * @param userId 用户ID
-     * @return 用户任务数量
-     */
-    long countByUserId(@Param("userId") String userId);
-
-    /**
-     * 根据用户ID和状态统计任务数量（跨分片聚合）
-     * @param userId 用户ID
-     * @param status 任务状态
-     * @return 任务数量
-     */
-    long countByUserIdAndStatus(@Param("userId") String userId, @Param("status") Integer status);
-
-    /**
-     * 获取用户最新任务创建时间（跨分片聚合）
-     * @param userId 用户ID
-     * @return 最新创建时间
-     */
-    Date selectLatestCreateTimeByUserId(@Param("userId") String userId);
-
-    /**
-     * 获取用户最新任务领取时间（跨分片聚合）
-     * @param userId 用户ID
-     * @return 最新领取时间
-     */
-    Date selectLatestClaimTimeByUserId(@Param("userId") String userId);
-
-    /**
-     * 查询即将过期的任务（跨所有分片聚合，用于提醒）
-     * @param startTime 开始时间
-     * @param endTime 结束时间
-     * @param status 任务状态
-     * @return 任务列表
-     */
-    List<GrowthGiftTask> selectTasksForReminder(@Param("startTime") Date startTime,
-                                                 @Param("endTime") Date endTime,
-                                                 @Param("status") Integer status);
-
-    /**
-     * 分页查询任务（跨所有分片聚合）
-     * @param offset 偏移量
-     * @param limit 限制数量
-     * @param status 状态（可选）
-     * @return 任务列表
-     */
-    List<GrowthGiftTask> selectTasksPaginated(@Param("offset") int offset,
-                                               @Param("limit") int limit,
-                                               @Param("status") Integer status);
-
-    /**
-     * 根据条件查询任务（支持复杂查询条件，跨所有分片聚合）
-     * @param params 查询条件
-     * @return 任务列表
-     */
-    List<GrowthGiftTask> selectByCondition(Map<String, Object> params);
 
     // ==================== 新增：补偿逻辑相关方法 ====================
     
