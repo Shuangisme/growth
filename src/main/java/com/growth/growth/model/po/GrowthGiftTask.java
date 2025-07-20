@@ -23,7 +23,7 @@ public class GrowthGiftTask {
     private String taskId;
 
     /**
-     * 用户ID
+     * 用户ID （分表键）
      */
     private String userId;
 

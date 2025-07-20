@@ -127,10 +127,10 @@ public class GrowthGiftTaskServiceImpl implements GrowthGiftTaskService {
     }
 
     @Override
-    public GrowthGiftTask getTaskById(String taskId) {
+    public GrowthGiftTask getTaskById(String userId, String taskId) {
         try {
             String tableName = "growth_gift_task_" + Math.abs(userId.hashCode() % 16);
-            return growthGiftTaskMapper.selectByPrimaryKeyFromShard(taskId);
+            return growthGiftTaskMapper.selectByPrimaryKeyFromShard(tableName,taskId);
         } catch (Exception e) {
             log.error("查询成长礼任务失败: taskId={}", taskId, e);
             return null;
@@ -183,7 +183,7 @@ public class GrowthGiftTaskServiceImpl implements GrowthGiftTaskService {
                             
                             if (updateResult > 0) {
                                 // 取消相关的提醒
-                                reminderService.cancelTaskReminders(task.getTaskId());
+                                reminderService.cancelTaskReminders(task.getTaskId(), task.getUserId());
                                 totalProcessed++;
                                 
                                 log.info("任务过期处理成功: taskId={}, userId={}", task.getTaskId(), task.getUserId());

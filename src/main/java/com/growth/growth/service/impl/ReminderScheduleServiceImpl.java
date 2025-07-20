@@ -16,6 +16,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import com.growth.growth.model.po.ReminderRecord;
+import com.growth.growth.mapper.GrowthGiftTaskMapper;
 
 /**
  * 提醒调度服务实现类
@@ -37,6 +38,9 @@ public class ReminderScheduleServiceImpl implements ReminderScheduleService {
     @Autowired
     private ReminderService reminderService;
 
+    @Autowired
+    private GrowthGiftTaskMapper growthGiftTaskMapper;
+
     @Override
     public boolean sendNextStageReminder(String taskId, String userId, Integer currentStage, Integer giftLevel) {
         try {
@@ -44,7 +48,7 @@ public class ReminderScheduleServiceImpl implements ReminderScheduleService {
                 taskId, userId, currentStage, giftLevel);
 
             // 1. 检查是否需要继续调度
-            if (!shouldContinueSchedule(taskId, currentStage)) {
+            if (!shouldContinueSchedule(taskId, userId, currentStage)) {
                 log.info("任务不需要继续调度: taskId={}, currentStage={}", taskId, currentStage);
                 return true;
             }
@@ -65,7 +69,7 @@ public class ReminderScheduleServiceImpl implements ReminderScheduleService {
             }
 
             // 4. 获取任务信息计算提醒时间
-            GrowthGiftTask task = growthGiftTaskService.getTaskById(taskId);
+            GrowthGiftTask task = growthGiftTaskService.getTaskById(userId, taskId);
             if (task == null) {
                 log.warn("任务不存在，无法创建延迟提醒: taskId={}", taskId);
                 return false;
@@ -142,13 +146,29 @@ public class ReminderScheduleServiceImpl implements ReminderScheduleService {
         try {
             log.info("停止提醒调度流程: taskId={}", taskId);
 
+            // 由于无法从taskId直接获取userId，这里需要遍历分片查找
+            String userId = null;
+            for (int shardIndex = 0; shardIndex < 16; shardIndex++) {
+                String tableName = "growth_gift_task_" + shardIndex;
+                GrowthGiftTask task = growthGiftTaskMapper.selectByPrimaryKeyFromShard(tableName, taskId);
+                if (task != null) {
+                    userId = task.getUserId();
+                    break;
+                }
+            }
+            
+            if (userId == null) {
+                log.warn("未找到任务对应的用户ID: taskId={}", taskId);
+                return false;
+            }
+
             // 1. 取消任务的所有提醒记录
-            boolean remindersStopped = reminderService.cancelTaskReminders(taskId);
+            boolean remindersStopped = reminderService.cancelTaskReminders(taskId, userId);
 
             // 2. 这里可以添加取消MQ延迟消息的逻辑（如果MQ支持）
             // 目前RocketMQ不支持取消已发送的延迟消息，只能在消费时检查任务状态
 
-            log.info("停止提醒调度流程完成: taskId={}, remindersStopped={}", taskId, remindersStopped);
+            log.info("停止提醒调度流程完成: taskId={}, userId={}, remindersStopped={}", taskId, userId, remindersStopped);
 
             return remindersStopped;
 
@@ -177,10 +197,10 @@ public class ReminderScheduleServiceImpl implements ReminderScheduleService {
     }
 
     @Override
-    public boolean shouldContinueSchedule(String taskId, Integer currentStage) {
+    public boolean shouldContinueSchedule(String taskId, String userId, Integer currentStage) {
         try {
             // 1. 检查任务是否存在
-            GrowthGiftTask task = growthGiftTaskService.getTaskById(taskId);
+            GrowthGiftTask task = growthGiftTaskService.getTaskById(userId, taskId);
             if (task == null) {
                 log.warn("任务不存在，停止调度: taskId={}", taskId);
                 return false;
@@ -268,7 +288,7 @@ public class ReminderScheduleServiceImpl implements ReminderScheduleService {
                             }
                             
                             // 检查任务状态
-                            GrowthGiftTask task = growthGiftTaskService.getTaskById(reminder.getTaskId());
+                            GrowthGiftTask task = growthGiftTaskService.getTaskById(reminder.getUserId(), reminder.getTaskId());
                             if (task == null) {
                                 log.warn("任务不存在，标记提醒为失败: reminderId={}, taskId={}", 
                                     reminder.getId(), reminder.getTaskId());
@@ -329,11 +349,21 @@ public class ReminderScheduleServiceImpl implements ReminderScheduleService {
     // ==================== 私有辅助方法 ====================
 
     private Integer extractGiftLevelFromReminder(ReminderRecord reminder) {
-
-        GrowthGiftTask task = growthGiftTaskService.getTaskById(reminder.getTaskId());
-
-        return task.getGiftLevel();
-
+        try {
+            GrowthGiftTask task = growthGiftTaskService.getTaskById(reminder.getUserId(), reminder.getTaskId());
+            if (task != null) {
+                log.debug("从任务中获取成长礼等级: taskId={}, giftLevel={}", task.getTaskId(), task.getGiftLevel());
+                return task.getGiftLevel();
+            } else {
+                log.warn("任务不存在，无法获取成长礼等级: taskId={}", reminder.getTaskId());
+                // 如果任务不存在，返回默认等级1作为备选
+                return 1;
+            }
+        } catch (Exception e) {
+            log.error("获取成长礼等级异常: reminderId={}, taskId={}", reminder.getId(), reminder.getTaskId(), e);
+            // 异常情况下返回默认等级1作为备选
+            return 1;
+        }
     }
 
 

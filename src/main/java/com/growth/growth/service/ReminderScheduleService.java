@@ -46,10 +46,11 @@ public interface ReminderScheduleService {
     /**
      * 检查提醒调度是否需要继续
      * @param taskId 任务ID
+     * @param userId 用户ID
      * @param currentStage 当前阶段
      * @return 是否需要继续
      */
-    boolean shouldContinueSchedule(String taskId, Integer currentStage);
+    boolean shouldContinueSchedule(String taskId, String userId, Integer currentStage);
 
     /**
      * 获取下一阶段编号

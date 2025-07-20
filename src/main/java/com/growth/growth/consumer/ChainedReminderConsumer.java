@@ -62,7 +62,7 @@ public class ChainedReminderConsumer implements RocketMQListener<ChainedReminder
             }
             
             // 1. 检查任务状态
-            if (!shouldProcessReminder(taskId)) {
+            if (!shouldProcessReminder(userId,taskId)) {
                 log.info("任务不需要处理提醒: taskId={}, reminderStage={}", taskId, reminderStage);
             
                 // 取消对应的提醒记录（任务已完成或过期）
@@ -88,9 +88,9 @@ public class ChainedReminderConsumer implements RocketMQListener<ChainedReminder
     /**
      * 检查任务是否应该处理提醒
      */
-    private boolean shouldProcessReminder(String taskId) {
+    private boolean shouldProcessReminder(String userId, String taskId) {
         try {
-            GrowthGiftTask task = growthGiftTaskService.getTaskById(taskId);
+            GrowthGiftTask task = growthGiftTaskService.getTaskById(userId, taskId);
             if (task == null) {
                 log.warn("任务不存在: taskId={}", taskId);
                 return false;
@@ -123,7 +123,7 @@ public class ChainedReminderConsumer implements RocketMQListener<ChainedReminder
         Date sendTime = new Date();
         
         try {
-            GrowthGiftTask task = growthGiftTaskService.getTaskById(taskId);
+            GrowthGiftTask task = growthGiftTaskService.getTaskById(userId, taskId);
             if (task == null) {
                 log.warn("任务不存在，无法发送提醒: taskId={}", taskId);
                 return false;

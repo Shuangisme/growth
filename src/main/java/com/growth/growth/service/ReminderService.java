@@ -51,16 +51,18 @@ public interface ReminderService {
     /**
      * 取消任务的所有提醒（任务被领取时调用）
      * @param taskId 任务ID
+     * @param userId 用户ID
      * @return 是否取消成功
      */
-    boolean cancelTaskReminders(String taskId);
+    boolean cancelTaskReminders(String taskId, String userId);
 
     /**
      * 根据任务ID获取提醒记录
      * @param taskId 任务ID
+     * @param userId 用户ID
      * @return 提醒记录列表
      */
-    List<ReminderRecord> getRemindersByTaskId(String taskId);
+    List<ReminderRecord> getRemindersByTaskId(String taskId, String userId);
 
 
 

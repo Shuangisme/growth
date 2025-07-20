@@ -28,7 +28,7 @@ public interface GrowthGiftTaskService {
      * @param taskId 任务ID
      * @return 任务对象
      */
-    GrowthGiftTask getTaskById(String taskId);
+    GrowthGiftTask getTaskById(String userId, String taskId);
 
 
     /**

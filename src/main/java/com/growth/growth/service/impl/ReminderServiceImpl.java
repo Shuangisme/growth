@@ -19,6 +19,7 @@ import java.util.List;
 import com.growth.growth.model.po.GrowthGiftTask;
 import com.growth.growth.service.GrowthGiftTaskService;
 import com.growth.growth.util.ShardingUtil;
+import com.growth.growth.mapper.GrowthGiftTaskMapper;
 
 /**
  * 提醒服务实现类
@@ -33,6 +34,9 @@ public class ReminderServiceImpl implements ReminderService {
 
     @Autowired
     private GrowthGiftTaskService growthGiftTaskService;
+
+    @Autowired
+    private GrowthGiftTaskMapper growthGiftTaskMapper;
 
     @Value("${growth.reminder.first-delay-days:3}")
     private int firstDelayDays;
@@ -141,25 +145,25 @@ public class ReminderServiceImpl implements ReminderService {
 
 
     @Override
-    public boolean cancelTaskReminders(String taskId) {
-        if (!StringUtils.hasText(taskId)) {
-            log.warn("取消任务提醒参数无效: taskId={}", taskId);
+    public boolean cancelTaskReminders(String taskId, String userId) {
+        if (!StringUtils.hasText(taskId) || !StringUtils.hasText(userId)) {
+            log.warn("取消任务提醒参数无效: taskId={}, userId={}", taskId, userId);
             return false;
         }
 
         try {
-            log.info("开始取消任务的所有提醒: taskId={}", taskId);
+            log.info("开始取消任务的所有提醒: taskId={}, userId={}", taskId, userId);
             
-            // 1. 通过taskId获取任务信息，从而获得userId
-            GrowthGiftTask task = growthGiftTaskService.getTaskById(taskId);
+            // 1. 通过taskId和userId获取任务信息
+            GrowthGiftTask task = growthGiftTaskService.getTaskById(userId, taskId);
             if (task == null) {
                 log.warn("任务不存在，无法取消提醒: taskId={}", taskId);
                 return false;
             }
             
-            String userId = task.getUserId();
-            if (!StringUtils.hasText(userId)) {
-                log.error("任务中用户ID为空: taskId={}", taskId);
+            // 验证userId是否匹配
+            if (!userId.equals(task.getUserId())) {
+                log.error("用户ID不匹配: taskId={}, 参数userId={}, 任务userId={}", taskId, userId, task.getUserId());
                 return false;
             }
 
@@ -195,14 +199,14 @@ public class ReminderServiceImpl implements ReminderService {
                         int result = reminderRecordMapper.updateByIdAndStatusInShard(
                             tableName, updateRecord, currentStatus);
             
-            if (result > 0) {
+                        if (result > 0) {
                             cancelledCount++;
                             log.debug("取消提醒记录成功: reminderId={}, status={}", reminder.getId(), currentStatus);
                         } else {
                             log.warn("取消提醒记录失败（可能状态已变更）: reminderId={}, status={}", reminder.getId(), currentStatus);
-            }
+                        }
                         
-        } catch (Exception e) {
+                    } catch (Exception e) {
                         log.error("取消单个提醒记录异常: reminderId={}", reminder.getId(), e);
                     }
                 } else {
@@ -218,29 +222,29 @@ public class ReminderServiceImpl implements ReminderService {
             return success;
 
         } catch (Exception e) {
-            log.error("取消任务提醒异常: taskId={}", taskId, e);
-        return false;
+            log.error("取消任务提醒异常: taskId={}, userId={}", taskId, userId, e);
+            return false;
         }
     }
 
     @Override
-    public List<ReminderRecord> getRemindersByTaskId(String taskId) {
-        if (!StringUtils.hasText(taskId)) {
-            log.warn("查询任务提醒记录参数无效: taskId={}", taskId);
+    public List<ReminderRecord> getRemindersByTaskId(String taskId, String userId) {
+        if (!StringUtils.hasText(taskId) || !StringUtils.hasText(userId)) {
+            log.warn("查询任务提醒记录参数无效: taskId={}, userId={}", taskId, userId);
             return new ArrayList<>();
         }
 
         try {
-            // 1. 通过taskId获取任务信息，从而获得userId
-            GrowthGiftTask task = growthGiftTaskService.getTaskById(taskId);
+            // 1. 通过taskId和userId获取任务信息
+            GrowthGiftTask task = growthGiftTaskService.getTaskById(userId, taskId);
             if (task == null) {
                 log.warn("任务不存在，无法查询提醒记录: taskId={}", taskId);
                 return new ArrayList<>();
             }
             
-            String userId = task.getUserId();
-            if (!StringUtils.hasText(userId)) {
-                log.error("任务中用户ID为空: taskId={}", taskId);
+            // 验证userId是否匹配
+            if (!userId.equals(task.getUserId())) {
+                log.error("用户ID不匹配: taskId={}, 参数userId={}, 任务userId={}", taskId, userId, task.getUserId());
                 return new ArrayList<>();
             }
 
@@ -254,7 +258,7 @@ public class ReminderServiceImpl implements ReminderService {
             return reminders != null ? reminders : new ArrayList<>();
             
         } catch (Exception e) {
-            log.error("查询任务提醒记录异常: taskId={}", taskId, e);
+            log.error("查询任务提醒记录异常: taskId={}, userId={}", taskId, userId, e);
             return new ArrayList<>();
         }
     }
@@ -361,8 +365,19 @@ public class ReminderServiceImpl implements ReminderService {
 
     @Override
     public List<ReminderRecord> getTaskReminders(String taskId) {
-        // 直接调用已有的方法
-        return getRemindersByTaskId(taskId);
+        // 由于无法从taskId直接获取userId，这里需要遍历分片查找
+        for (int shardIndex = 0; shardIndex < 16; shardIndex++) {
+            String tableName = "growth_gift_task_" + shardIndex;
+            GrowthGiftTask task = growthGiftTaskMapper.selectByPrimaryKeyFromShard(tableName, taskId);
+            if (task != null) {
+                String userId = task.getUserId();
+                if (StringUtils.hasText(userId)) {
+                    return getRemindersByTaskId(taskId, userId);
+                }
+            }
+        }
+        log.warn("未找到任务对应的用户ID: taskId={}", taskId);
+        return new ArrayList<>();
     }
 
     @Override
@@ -787,28 +802,29 @@ public class ReminderServiceImpl implements ReminderService {
         }
 
         try {
-            // 1. 通过taskId获取任务信息，从而获得userId
-            GrowthGiftTask task = growthGiftTaskService.getTaskById(taskId);
-            if (task == null) {
-                log.warn("任务不存在，无法查询提醒记录: taskId={}", taskId);
-                return new ArrayList<>();
+            // 由于无法从taskId直接获取userId，这里需要遍历分片查找
+            // 这是一个性能问题，但在当前架构下是必要的
+            for (int shardIndex = 0; shardIndex < 16; shardIndex++) {
+                String tableName = "growth_gift_task_" + shardIndex;
+                GrowthGiftTask task = growthGiftTaskMapper.selectByPrimaryKeyFromShard(tableName, taskId);
+                if (task != null) {
+                    String userId = task.getUserId();
+                    if (StringUtils.hasText(userId)) {
+                        // 2. 计算用户对应的分片表，只查询该分片
+                        String reminderTableName = calculateReminderTableName(userId);
+                        List<ReminderRecord> reminders = reminderRecordMapper.selectByTaskIdAndStatusFromShard(
+                            reminderTableName, taskId, status);
+                        
+                        log.debug("查询任务状态提醒记录完成: taskId={}, userId={}, shard={}, status={}, 记录数={}", 
+                                taskId, userId, reminderTableName, status, reminders.size());
+                        
+                        return reminders != null ? reminders : new ArrayList<>();
+                    }
+                }
             }
             
-            String userId = task.getUserId();
-            if (!StringUtils.hasText(userId)) {
-                log.error("任务中用户ID为空: taskId={}", taskId);
-                return new ArrayList<>();
-            }
-
-            // 2. 计算用户对应的分片表，只查询该分片
-            String tableName = calculateReminderTableName(userId);
-            List<ReminderRecord> reminders = reminderRecordMapper.selectByTaskIdAndStatusFromShard(
-                tableName, taskId, status);
-            
-            log.debug("查询任务状态提醒记录完成: taskId={}, userId={}, shard={}, status={}, 记录数={}", 
-                    taskId, userId, tableName, status, reminders.size());
-            
-            return reminders != null ? reminders : new ArrayList<>();
+            log.warn("任务不存在，无法查询提醒记录: taskId={}", taskId);
+            return new ArrayList<>();
             
         } catch (Exception e) {
             log.error("查询任务状态提醒记录异常: taskId={}, status={}", taskId, status, e);

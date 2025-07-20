@@ -103,7 +103,7 @@ public class GiftReceiveConsumer implements RocketMQListener<String> {
                 taskId, userId, operationType);
         
         // 1. 查询任务当前状态
-        GrowthGiftTask task = giftTaskService.getTaskById(taskId);
+        GrowthGiftTask task = giftTaskService.getTaskById(userId, taskId);
         if (task == null) {
             log.warn("任务不存在，任务ID: {}", taskId);
             return;
@@ -144,7 +144,7 @@ public class GiftReceiveConsumer implements RocketMQListener<String> {
             }
             
             // 3. 取消任务的所有提醒
-            boolean cancelResult = reminderService.cancelTaskReminders(taskId);
+            boolean cancelResult = reminderService.cancelTaskReminders(taskId, receiveMessage.getUserId());
             if (cancelResult) {
                 log.info("成功取消任务的所有提醒，任务ID: {}", taskId);
             } else {
@@ -173,7 +173,7 @@ public class GiftReceiveConsumer implements RocketMQListener<String> {
             }
             
             // 2. 取消任务的所有提醒
-            boolean cancelResult = reminderService.cancelTaskReminders(taskId);
+            boolean cancelResult = reminderService.cancelTaskReminders(taskId, receiveMessage.getUserId());
             if (cancelResult) {
                 log.info("成功取消过期任务的所有提醒，任务ID: {}", taskId);
             } else {
