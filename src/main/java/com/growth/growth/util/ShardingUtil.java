@@ -66,79 +66,36 @@ public class ShardingUtil {
     /**
      * 根据用户ID获取成长礼任务表名
      * @param userId 用户ID
-     * @return 分片表名，格式：growth_gift_task_{dbIndex}_{tableIndex}
+     * @return 分片表名，格式：growth_gift_task_{globalTableIndex}
      */
     public static String getGiftTaskTableName(String userId) {
-        int dbIndex = getDatabaseIndex(userId);
-        int tableIndex = getTableIndex(userId);
-        return String.format("growth_gift_task_%d_%d", dbIndex, tableIndex);
-    }
-
-    /**
-     * 根据用户ID获取数据库名
-     * @param userId 用户ID
-     * @return 数据库名，格式：growth_db_{dbIndex}
-     */
-    public static String getDatabaseName(String userId) {
-        int dbIndex = getDatabaseIndex(userId);
-        return String.format("growth_db_%d", dbIndex);
+        int globalTableIndex = getGlobalTableIndex(userId);
+        return String.format("growth_gift_task_%d", globalTableIndex);
     }
 
     /**
      * 根据用户ID获取用户等级表名
      * @param userId 用户ID
-     * @return 分片表名，格式：user_level_{dbIndex}_{tableIndex}
+     * @return 分片表名，格式：user_level_{globalTableIndex}
      */
     public static String getUserLevelTableName(String userId) {
-        int dbIndex = getDatabaseIndex(userId);
-        int tableIndex = getTableIndex(userId);
-        return String.format("user_level_%d_%d", dbIndex, tableIndex);
+        int globalTableIndex = getGlobalTableIndex(userId);
+        return String.format("user_level_%d", globalTableIndex);
     }
 
     /**
      * 根据用户ID获取提醒记录表名
      * @param userId 用户ID
-     * @return 分片表名，格式：reminder_record_{dbIndex}_{tableIndex}
+     * @return 分片表名，格式：reminder_record_{globalTableIndex}
      */
     public static String getReminderRecordTableName(String userId) {
-        int dbIndex = getDatabaseIndex(userId);
-        int tableIndex = getTableIndex(userId);
-        return String.format("reminder_record_%d_%d", dbIndex, tableIndex);
+        int globalTableIndex = getGlobalTableIndex(userId);
+        return String.format("reminder_record_%d", globalTableIndex);
     }
 
-    /**
-     * 获取指定数据库的所有成长礼任务表名
-     * @param dbIndex 数据库索引 (0-127)
-     * @return 该数据库的所有分片表名
-     */
-    public static String[] getGiftTaskTableNamesForDatabase(int dbIndex) {
-        if (dbIndex < 0 || dbIndex >= DATABASE_COUNT) {
-            throw new IllegalArgumentException("数据库索引无效: " + dbIndex);
-        }
-        
-        String[] tableNames = new String[TABLES_PER_DATABASE];
-        for (int i = 0; i < TABLES_PER_DATABASE; i++) {
-            tableNames[i] = String.format("growth_gift_task_%d_%d", dbIndex, i);
-        }
-        return tableNames;
-    }
 
-    /**
-     * 获取指定数据库的所有用户等级表名
-     * @param dbIndex 数据库索引 (0-127)
-     * @return 该数据库的所有分片表名
-     */
-    public static String[] getUserLevelTableNamesForDatabase(int dbIndex) {
-        if (dbIndex < 0 || dbIndex >= DATABASE_COUNT) {
-            throw new IllegalArgumentException("数据库索引无效: " + dbIndex);
-        }
-        
-        String[] tableNames = new String[TABLES_PER_DATABASE];
-        for (int i = 0; i < TABLES_PER_DATABASE; i++) {
-            tableNames[i] = String.format("user_level_%d_%d", dbIndex, i);
-        }
-        return tableNames;
-    }
+
+
 
     /**
      * 获取指定数据库的所有提醒记录表名
@@ -149,97 +106,13 @@ public class ShardingUtil {
         if (dbIndex < 0 || dbIndex >= DATABASE_COUNT) {
             throw new IllegalArgumentException("数据库索引无效: " + dbIndex);
         }
-        
         String[] tableNames = new String[TABLES_PER_DATABASE];
         for (int i = 0; i < TABLES_PER_DATABASE; i++) {
-            tableNames[i] = String.format("reminder_record_%d_%d", dbIndex, i);
+            int globalTableIndex = dbIndex * TABLES_PER_DATABASE + i;
+            tableNames[i] = String.format("reminder_record_%d", globalTableIndex);
         }
         return tableNames;
     }
 
-    /**
-     * 获取所有数据库索引
-     * @return 所有数据库索引数组 (0-127)
-     */
-    public static int[] getAllDatabaseIndexes() {
-        int[] indexes = new int[DATABASE_COUNT];
-        for (int i = 0; i < DATABASE_COUNT; i++) {
-            indexes[i] = i;
-        }
-        return indexes;
-    }
 
-    /**
-     * 获取所有数据库名称
-     * @return 所有数据库名称数组
-     */
-    public static String[] getAllDatabaseNames() {
-        String[] names = new String[DATABASE_COUNT];
-        for (int i = 0; i < DATABASE_COUNT; i++) {
-            names[i] = String.format("growth_db_%d", i);
-        }
-        return names;
-    }
-
-    /**
-     * 验证数据库索引有效性
-     * @param dbIndex 数据库索引
-     * @return 是否有效
-     */
-    public static boolean isValidDatabaseIndex(int dbIndex) {
-        return dbIndex >= 0 && dbIndex < DATABASE_COUNT;
-    }
-
-    /**
-     * 验证表索引有效性
-     * @param tableIndex 表索引
-     * @return 是否有效
-     */
-    public static boolean isValidTableIndex(int tableIndex) {
-        return tableIndex >= 0 && tableIndex < TABLES_PER_DATABASE;
-    }
-
-    /**
-     * 从表名解析数据库索引
-     * @param tableName 表名，格式：xxx_{dbIndex}_{tableIndex}
-     * @return 数据库索引，解析失败返回-1
-     */
-    public static int parseDatabaseIndexFromTableName(String tableName) {
-        if (tableName == null || tableName.trim().isEmpty()) {
-            return -1;
-        }
-        
-        try {
-            String[] parts = tableName.split("_");
-            if (parts.length >= 3) {
-                return Integer.parseInt(parts[parts.length - 2]);
-            }
-        } catch (NumberFormatException e) {
-            // 解析失败，返回-1
-        }
-        
-        return -1;
-    }
-
-    /**
-     * 从表名解析表索引
-     * @param tableName 表名，格式：xxx_{dbIndex}_{tableIndex}
-     * @return 表索引，解析失败返回-1
-     */
-    public static int parseTableIndexFromTableName(String tableName) {
-        if (tableName == null || tableName.trim().isEmpty()) {
-            return -1;
-        }
-        
-        try {
-            String[] parts = tableName.split("_");
-            if (parts.length >= 3) {
-                return Integer.parseInt(parts[parts.length - 1]);
-            }
-        } catch (NumberFormatException e) {
-            // 解析失败，返回-1
-        }
-        
-        return -1;
-    }
 } 

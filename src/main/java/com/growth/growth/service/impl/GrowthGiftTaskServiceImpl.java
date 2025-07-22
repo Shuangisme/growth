@@ -21,6 +21,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.growth.growth.util.ShardingUtil;
 
 /**
  * 成长礼任务服务实现类
@@ -70,7 +71,7 @@ public class GrowthGiftTaskServiceImpl implements GrowthGiftTaskService {
             }
 
             // 3. 检查是否已存在该等级的成长礼任务
-            String tableName = "growth_gift_task_" + Math.abs(userId.hashCode() % 16);
+            String tableName = ShardingUtil.getGiftTaskTableName(userId);
             List<GrowthGiftTask> existingTasks = growthGiftTaskMapper.selectByUserIdAndToLevelFromShard(tableName, userId, toLevel);
             if (!existingTasks.isEmpty()) {
                 log.warn("用户已存在该等级的成长礼任务: userId={}, level={}", userId, toLevel);
@@ -118,7 +119,7 @@ public class GrowthGiftTaskServiceImpl implements GrowthGiftTaskService {
     @Override
     public List<GrowthGiftTask> getUserTasksByLevel(String userId, Integer level) {
         try {
-            String tableName = "growth_gift_task_" + Math.abs(userId.hashCode() % 16);
+            String tableName = ShardingUtil.getGiftTaskTableName(userId);
             return growthGiftTaskMapper.selectByUserIdAndToLevelFromShard(tableName, userId, level);
         } catch (Exception e) {
             log.error("查询用户指定等级任务失败: userId={}, level={}", userId, level, e);
@@ -129,7 +130,7 @@ public class GrowthGiftTaskServiceImpl implements GrowthGiftTaskService {
     @Override
     public GrowthGiftTask getTaskById(String userId, String taskId) {
         try {
-            String tableName = "growth_gift_task_" + Math.abs(userId.hashCode() % 16);
+            String tableName = ShardingUtil.getGiftTaskTableName(userId);
             return growthGiftTaskMapper.selectByPrimaryKeyFromShard(tableName,taskId);
         } catch (Exception e) {
             log.error("查询成长礼任务失败: taskId={}", taskId, e);
@@ -140,7 +141,7 @@ public class GrowthGiftTaskServiceImpl implements GrowthGiftTaskService {
     @Override
     public List<GrowthGiftTask> getTasksByUserIdAndStatus(String userId, Integer status) {
         try {
-            String tableName = "growth_gift_task_" + Math.abs(userId.hashCode() % 16);
+            String tableName = ShardingUtil.getGiftTaskTableName(userId);
             return growthGiftTaskMapper.selectByUserIdAndStatusFromShard(tableName, userId, status);
         } catch (Exception e) {
             log.error("查询用户成长礼任务失败: userId={}, status={}", userId, status, e);
