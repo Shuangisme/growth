@@ -45,9 +45,7 @@ public class ShardingUtil {
         if (userId == null || userId.trim().isEmpty()) {
             throw new IllegalArgumentException("用户ID不能为空");
         }
-        
-        // 使用userId的hashCode右移7位（/128）后对8取模
-        return Math.abs((userId.hashCode() >> 7)) % TABLES_PER_DATABASE;
+        return Math.abs(userId.hashCode()) % TABLES_PER_DATABASE;
     }
 
     /**

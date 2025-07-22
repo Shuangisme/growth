@@ -128,12 +128,7 @@ public class GrowthMQConfig {
          * 成长礼领取消费者组
          */
         public static final String GIFT_RECEIVE = "gift-receive-consumer-group";
-        
-        /**
-         * 任务过期消费者组
-         */
-        public static final String TASK_EXPIRE = "task-expire-consumer-group";
-        
+
         /**
          * 积分变更监听消费者组
          */
