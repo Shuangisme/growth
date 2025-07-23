@@ -43,7 +43,7 @@ public class GiftReceiveConsumer implements RocketMQListener<String> {
 
     @Override
     public void onMessage(String message) {
-        log.info("收到成长礼领取消息: {}", message);
+        log.info("营销系统检测到用户领取后，发送给当前服务收到成长礼领取消息: {}", message);
         
         try {
             // 解析消息体

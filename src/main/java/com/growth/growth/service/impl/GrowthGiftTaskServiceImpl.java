@@ -77,6 +77,7 @@ public class GrowthGiftTaskServiceImpl implements GrowthGiftTaskService {
                 log.warn("用户已存在该等级的成长礼任务: userId={}, level={}", userId, toLevel);
                 return false;
             }
+            //调用营销系统RPC 接口创建对应的优惠券等
 
             // 4. 创建成长礼任务
             GrowthGiftTask task = new GrowthGiftTask();
