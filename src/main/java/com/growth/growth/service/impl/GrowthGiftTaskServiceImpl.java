@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import com.growth.growth.util.ShardingUtil;
+import org.springframework.data.redis.core.RedisTemplate;
 
 /**
  * 成长礼任务服务实现类
@@ -49,11 +50,27 @@ public class GrowthGiftTaskServiceImpl implements GrowthGiftTaskService {
     @Autowired
     private NotificationService notificationService;
 
+    @Autowired
+    private RedisTemplate<String, Object> redisTemplate;
+
     @Value("${growth.gift-expire-days:30}")
     private int giftExpireDays;
 
+    /**
+     * 分布式锁的key前缀
+     */
+    private static final String GIFT_TASK_LOCK_PREFIX = "gift_task:";
+    
+    /**
+     * 分布式锁过期时间（秒）
+     */
+    private static final int LOCK_EXPIRE_SECONDS = 30;
+
     @Override
     public boolean createGiftTaskForUpgrade(String userId, Integer fromLevel, Integer toLevel, Date upgradeTime) {
+        String lockKey = GIFT_TASK_LOCK_PREFIX + userId + ":" + toLevel;
+        String lockValue = UuidUtil.generateId();
+        
         try {
             log.info("开始为用户创建升级成长礼任务: userId={}, {}级->{}级", userId, fromLevel, toLevel);
 
@@ -63,57 +80,99 @@ public class GrowthGiftTaskServiceImpl implements GrowthGiftTaskService {
                 return false;
             }
 
-            // 2. 检查等级配置是否存在
-            LevelConfig levelConfig = levelConfigService.getConfigByLevel(toLevel);
-            if (levelConfig == null) {
-                log.warn("等级配置不存在，无法创建成长礼任务: level={}", toLevel);
+            // 2. 获取分布式锁
+            boolean lockAcquired = tryLock(lockKey, lockValue, LOCK_EXPIRE_SECONDS);
+            if (!lockAcquired) {
+                log.warn("获取分布式锁失败，可能有并发处理: userId={}, level={}", userId, toLevel);
                 return false;
             }
 
-            // 3. 检查是否已存在该等级的成长礼任务
-            String tableName = ShardingUtil.getGiftTaskTableName(userId);
-            List<GrowthGiftTask> existingTasks = growthGiftTaskMapper.selectByUserIdAndToLevelFromShard(tableName, userId, toLevel);
-            if (!existingTasks.isEmpty()) {
-                log.warn("用户已存在该等级的成长礼任务: userId={}, level={}", userId, toLevel);
-                return false;
+            try {
+                // 3. 检查等级配置是否存在
+                LevelConfig levelConfig = levelConfigService.getConfigByLevel(toLevel);
+                if (levelConfig == null) {
+                    log.warn("等级配置不存在，无法创建成长礼任务: level={}", toLevel);
+                    return false;
+                }
+
+                // 4. 检查是否已存在该等级的成长礼任务
+                String tableName = ShardingUtil.getGiftTaskTableName(userId);
+                List<GrowthGiftTask> existingTasks = growthGiftTaskMapper.selectByUserIdAndToLevelFromShard(tableName, userId, toLevel);
+                if (!existingTasks.isEmpty()) {
+                    log.warn("用户已存在该等级的成长礼任务: userId={}, level={}", userId, toLevel);
+                    return false;
+                }
+                //调用营销系统RPC 接口创建对应的优惠券等
+
+                // 5. 创建成长礼任务
+                GrowthGiftTask task = new GrowthGiftTask();
+                task.setTaskId(UuidUtil.generateId());
+                task.setUserId(userId);
+                task.setFromLevel(fromLevel);
+                task.setGiftLevel(toLevel);
+                task.setUpgradeTime(upgradeTime);
+                task.setCreateTime(new Date());
+                task.setTaskStatus(0); // 0-待领取
+                
+                // 设置过期时间（升级后30天）
+                Calendar cal = Calendar.getInstance();
+                cal.setTime(upgradeTime);
+                cal.add(Calendar.DAY_OF_MONTH, giftExpireDays);
+                task.setExpireTime(cal.getTime());
+
+                // 6. 插入数据库
+                int insertResult = growthGiftTaskMapper.insertIntoShard(tableName, task);
+                if (insertResult <= 0) {
+                    log.error("插入成长礼任务失败: userId={}, level={}", userId, toLevel);
+                    return false;
+                }
+
+                // 7. 发送成长礼任务创建事件
+                String taskEventId = messageSendService.sendGiftTaskCreatedEvent(task);
+                if (taskEventId != null) {
+                    log.info("发送成长礼任务创建事件成功: messageId={}", taskEventId);
+                }
+
+                log.info("成功创建成长礼任务: taskId={}, userId={}, level={}", task.getTaskId(), userId, toLevel);
+                return true;
+                
+            } finally {
+                // 释放分布式锁
+                releaseLock(lockKey, lockValue);
             }
-            //调用营销系统RPC 接口创建对应的优惠券等
-
-            // 4. 创建成长礼任务
-            GrowthGiftTask task = new GrowthGiftTask();
-            task.setTaskId(UuidUtil.generateId());
-            task.setUserId(userId);
-            task.setFromLevel(fromLevel);
-            task.setGiftLevel(toLevel);
-            task.setUpgradeTime(upgradeTime);
-            task.setCreateTime(new Date());
-            task.setTaskStatus(0); // 0-待领取
-            
-            // 设置过期时间（升级后30天）
-            Calendar cal = Calendar.getInstance();
-            cal.setTime(upgradeTime);
-            cal.add(Calendar.DAY_OF_MONTH, giftExpireDays);
-            task.setExpireTime(cal.getTime());
-
-            // 5. 插入数据库
-            int insertResult = growthGiftTaskMapper.insertIntoShard(tableName, task);
-            if (insertResult <= 0) {
-                log.error("插入成长礼任务失败: userId={}, level={}", userId, toLevel);
-                return false;
-            }
-
-            // 6. 发送成长礼任务创建事件
-            String taskEventId = messageSendService.sendGiftTaskCreatedEvent(task);
-            if (taskEventId != null) {
-                log.info("发送成长礼任务创建事件成功: messageId={}", taskEventId);
-            }
-
-            log.info("成功创建成长礼任务: taskId={}, userId={}, level={}", task.getTaskId(), userId, toLevel);
-            return true;
 
         } catch (Exception e) {
             log.error("创建升级成长礼任务失败: userId={}, {}级->{}级", userId, fromLevel, toLevel, e);
             throw e;
+        }
+    }
+
+    /**
+     * 尝试获取分布式锁
+     */
+    private boolean tryLock(String key, String value, int expireSeconds) {
+        try {
+            Boolean success = redisTemplate.opsForValue().setIfAbsent(key, value, 
+                java.time.Duration.ofSeconds(expireSeconds));
+            return Boolean.TRUE.equals(success);
+        } catch (Exception e) {
+            log.error("获取分布式锁异常: key={}", key, e);
+            return false;
+        }
+    }
+
+    /**
+     * 释放分布式锁
+     */
+    private void releaseLock(String key, String value) {
+        try {
+            String script = "if redis.call('get', KEYS[1]) == ARGV[1] then " +
+                           "return redis.call('del', KEYS[1]) " +
+                           "else return 0 end";
+            redisTemplate.execute(new org.springframework.data.redis.core.script.DefaultRedisScript<>(script, Long.class),
+                java.util.Collections.singletonList(key), value);
+        } catch (Exception e) {
+            log.error("释放分布式锁异常: key={}", key, e);
         }
     }
 
